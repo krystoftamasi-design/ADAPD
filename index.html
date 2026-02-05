@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <title>Roots Generator - Interactive Loop</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.6.0/p5.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Baskervville:wght@400;700&display=swap" rel="stylesheet">
+
+    <style>
+        /* --- FONTY --- */
+        @font-face {
+            font-family: 'StackSansNotch';
+            src: url('StackSansNotch-VariableFont_wght.ttf') format('truetype');
+            font-weight: 100 900;
+        }
+        @font-face {
+            font-family: 'BaskervvilleItalicLocal';
+            src: url('Baskervville-Italic[wght].ttf') format('truetype');
+            font-style: italic;
+            font-weight: 100 900;
+        }
+
+        /* --- ZÁKLADNÍ STYLY --- */
+        body { 
+            margin: 0; padding: 0; 
+            overflow: hidden; 
+            background: #ff0000; 
+            color: #fff; 
+            font-family: 'StackSansNotch', sans-serif;
+            height: 100vh; width: 100vw;
+        }
+
+        /* PLÁTNO */
+        #canvas-container {
+            position: fixed; top: 0; left: 0;
+            width: 100vw; height: 100vh;
+            z-index: 0;
+            /* Flexbox pro jistotu, i když JS to centruje absolutně */
+            display: flex; align-items: center; justify-content: center;
+        }
+        canvas { 
+            display: block; 
+            position: absolute; /* Důležité pro transformaci z 0,0 */
+            top: 0; left: 0;
+            transform-origin: 0 0; /* Transformace se počítá z levého horního rohu */
+            
+        }
+
+        /* --- NAVIGAČNÍ TLAČÍTKA --- */
+        .edge-link {
+            position: fixed; z-index: 1005; 
+            background: transparent !important; border: none;
+            color: #ffffff;
+            font-family: 'BaskervvilleItalicLocal', serif;
+            font-size: 30px; font-weight: 700; font-style: italic;
+            text-transform: uppercase; letter-spacing: 2px;
+            display: flex; align-items: center; justify-content: center;
+            cursor: pointer; text-decoration: none; padding: 10px;
+            transition: transform 0.3s ease;
+        }
+        .edge-link:hover { transform: scale(1.1); }
+        .edge-link-h { left: 50%; transform: translateX(-50%); }
+        .edge-link-v { top: 50%; writing-mode: vertical-rl; }
+        .edge-link-h:hover { transform: translateX(-50%) scale(1.1); }
+        .edge-link-v:hover { transform: translateY(-50%) scale(1.1); }
+        
+        #linkLeft { left: 20px; transform: translateY(-50%) rotate(180deg); }
+        #linkLeft:hover { transform: translateY(-50%) rotate(180deg) scale(1.1); }
+        #linkTop { top: 20px; }
+        #linkBottom { bottom: 20px; }
+        #linkRight { right: 20px; }
+    </style>
+</head>
+<body>
+
+<a href="akce.html" id="linkTop" class="edge-link edge-link-h">EDITOR</a>
+<a href="pedagogove.html" id="linkLeft" class="edge-link edge-link-v">PEDAGOGOVÉ</a>
+<a href="prace.html" id="linkRight" class="edge-link edge-link-v">PRÁCE</a>
+<a href="kontakt.html" id="linkBottom" class="edge-link edge-link-h">AKCE</a>
+
+<div id="canvas-container"></div>
+
+<script>
+// --- KONFIGURACE A DATA ---
+const HARDCODED_DATA = {
+  "inputs": {
+    "inputCanvasW": "3840",
+    "inputCanvasH": "2160",
+    "inputText": "20 let\nADD APD",
+    "gridAngleSlider": "77",
+    "bgColorInput": "#ff0000",
+    "transparentBgInput": false,
+    "textColorInput": "#ffffff",
+    "rootColorStartInput": "#ffffff",
+    "rootColorMidInput": "#ffffff",
+    "rootColorEndInput": "#444444",
+    "colorSpeedSlider": "1",
+    "stressColorInput": "#ff0000",
+    "textChanceSlider": "0.07",
+    "infoTextSizeSlider": "24",
+    "textFormatInput": "{S} {A}°",
+    "mouseForceSlider": "48",
+    "colorStressSlider": "67",
+    "speedSlider": "1.8",
+    "speedVarSlider": "180",
+    "alphaSlider": "255",
+    "widthSlider": "7",
+    "fadeSlider": "0",
+    "spiralSlider": "25",
+    "bundleSlider": "12",
+    "straightSlider": "7",
+    "lifeSlider": "9700",
+    "stressSlider": "25",
+    "gravSlider": "11",
+    "curlSlider": "774",
+    "branchSlider": "4",
+    "cornerSlider": "0.9",
+    "dirSlider": "0.26",
+    "spacingSlider": "14",
+    "zoneSlider": "10",
+    "fontSizeSlider": "228"
+  },
+  "zones": [
+    { "id": 5, "type": "attract", "shape": "circle", "mode": "force", "x": 1923.3, "y": 1999.3, "radius": 867.0, "strength": 18 },
+    { "id": 6, "type": "attract", "shape": "circle", "mode": "force", "x": 3739.8, "y": 1187.9, "radius": 1524.1, "strength": 21 },
+    { "id": 7, "type": "attract", "shape": "circle", "mode": "force", "x": 1915.2, "y": 134.0, "radius": 804.5, "strength": 23 },
+    { "id": 8, "type": "attract", "shape": "circle", "mode": "force", "x": 95.7, "y": 1039.2, "radius": 1439.8, "strength": 25 }
+  ],
+  "kerning": [0,0,0,-15,0,0,0,-35,10,0,0,-35,-10,0],
+  "customSpawns": [
+    { "x": 1681.0, "y": 974.4, "width": 7, "angle": 2.92 },
+    { "x": 1691.4, "y": 925.4, "width": 7, "angle": 0.43 },
+    { "x": 1809.8, "y": 978.9, "width": 7, "angle": 0.2 },
+    { "x": 1938.3, "y": 974.9, "width": 7, "angle": 3.01 },
+    { "x": 1938.2, "y": 817.4, "width": 7, "angle": 3.09 },
+    { "x": 1992.7, "y": 974.1, "width": 7, "angle": -0.06 },
+    { "x": 2086.7, "y": 949.5, "width": 7, "angle": -1.12 },
+    { "x": 2101.3, "y": 880.4, "width": 7, "angle": 3.06 },
+    { "x": 2129.9, "y": 849.9, "width": 7, "angle": -1.49 },
+    { "x": 2165.3, "y": 959.0, "width": 7, "angle": -1.17 },
+    { "x": 2161.6, "y": 879.3, "width": 7, "angle": -0.12 },
+    { "x": 1388.1, "y": 1225.5, "width": 7, "angle": 3.13 },
+    { "x": 1477.3, "y": 1064.7, "width": 7, "angle": -1.45 },
+    { "x": 1499.9, "y": 1225.4, "width": 7, "angle": 3.18 },
+    { "x": 1443.1, "y": 1224.4, "width": 7, "angle": -0.11 },
+    { "x": 1556.7, "y": 1068.1, "width": 7, "angle": 3.08 },
+    { "x": 1742.2, "y": 1225.4, "width": 7, "angle": 3.15 },
+    { "x": 1742.6, "y": 1068.1, "width": 7, "angle": 3.08 },
+    { "x": 1979.8, "y": 1225.5, "width": 7, "angle": 3.13 },
+    { "x": 2069.0, "y": 1064.7, "width": 7, "angle": -1.45 },
+    { "x": 2091.6, "y": 1225.4, "width": 7, "angle": 3.18 },
+    { "x": 2034.7, "y": 1224.4, "width": 7, "angle": -0.11 },
+    { "x": 2147.7, "y": 1067.7, "width": 7, "angle": 3.25 },
+    { "x": 2218.4, "y": 1224.8, "width": 7, "angle": 0.06 },
+    { "x": 2281.9, "y": 1225.4, "width": 7, "angle": 3.15 },
+    { "x": 2282.3, "y": 1068.1, "width": 7, "angle": 3.08 },
+    { "x": 1740, "y": 993.7, "width": 7, "angle": 1.7 }
+  ],
+  "view": { "scale": 0.533, "x": 0, "y": -26 },
+  "textOffset": { "x": -7.5, "y": 67.5 }
+};
+
+// --- GLOBÁLNÍ PROMĚNNÉ ---
+let cfg = {}; 
+let grid, agents = [], font, cols, rows;
+let activeAgents = [], finishedAgents = [];
+let analyzedPoints = [], detectedSegments = [];
+let pgRoots, pgTextDir;
+let textCenterX, textCenterY;
+let zones = HARDCODED_DATA.zones;
+let customSpawns = HARDCODED_DATA.customSpawns;
+let kerningMap = HARDCODED_DATA.kerning;
+
+// Viewport
+let view = { x: 0, y: 0, scale: 1.0 };
+
+// Loop časovač
+let lastLoopTime = 0;
+const LOOP_DURATION = 10000; // 7 sekund
+
+// Konstanty
+const RES = 2;
+const DEG_TO_RAD = Math.PI / 180;
+const CANVAS_W = parseInt(HARDCODED_DATA.inputs.inputCanvasW);
+const CANVAS_H = parseInt(HARDCODED_DATA.inputs.inputCanvasH);
+
+// --- PRELOAD & SETUP ---
+function preload() {
+    try { font = loadFont('Baskervville-VariableFont_wght - Copy.ttf'); } catch(e) { console.log("Font default"); }
+}
+
+function setup() {
+    pixelDensity(1);
+    let cvs = createCanvas(CANVAS_W, CANVAS_H);
+    cvs.parent('canvas-container');
+    
+    if(!font) font = loadFont('https://cdnjs.cloudflare.com/ajax/libs/topcoat/0.8.0/font/SourceCodePro-Bold.otf');
+
+    pgRoots = createGraphics(CANVAS_W, CANVAS_H);
+    
+    parseSettings();
+    resetView();
+    initSystem();
+    lastLoopTime = millis();
+}
+
+function parseSettings() {
+    const inp = HARDCODED_DATA.inputs;
+    cfg = {
+        speed: parseFloat(inp.speedSlider),
+        speedVar: parseInt(inp.speedVarSlider) / 100,
+        life: parseInt(inp.lifeSlider),
+        straight: parseInt(inp.straightSlider),
+        textChance: parseFloat(inp.textChanceSlider) / 100,
+        mouseForce: parseFloat(inp.mouseForceSlider), // Síla interakce s myší
+        spiral: parseInt(inp.spiralSlider) / 1000,
+        grav: parseInt(inp.gravSlider) / 1000,
+        stressSens: parseInt(inp.stressSlider) / 100,
+        gridAngle: parseFloat(inp.gridAngleSlider),
+        fade: parseInt(inp.fadeSlider),
+        branch: parseFloat(inp.branchSlider) / 100,
+        curl: parseInt(inp.curlSlider) / 100,
+        alpha: parseInt(inp.alphaSlider),
+        masterColor: parseInt(inp.colorStressSlider) / 100,
+        
+        stressColorHex: inp.stressColorInput,
+        rootColorStartHex: inp.rootColorStartInput,
+        rootColorMidHex: inp.rootColorMidInput,
+        rootColorEndHex: inp.rootColorEndInput,
+        colorSpeed: parseFloat(inp.colorSpeedSlider),
+        textColor: inp.textColorInput,
+        bgColorHex: inp.bgColorInput,
+        textSize: parseInt(inp.infoTextSizeSlider),
+        textFmt: inp.textFormatInput,
+        transparentBg: inp.transparentBgInput,
+        
+        fontSize: parseInt(inp.fontSizeSlider),
+        spacing: parseInt(inp.spacingSlider),
+        zoneDist: parseInt(inp.zoneSlider),
+        corner: parseFloat(inp.cornerSlider),
+        dir: parseFloat(inp.dirSlider),
+        width: parseInt(inp.widthSlider)
+    };
+    cfg.gridSnap = cfg.gridAngle * DEG_TO_RAD;
+}
+
+// Funkce pro centrování plátna a výpočet měřítka
+function resetView() {
+    let cw = window.innerWidth, ch = window.innerHeight;
+    
+    // Vypočítáme scale tak, aby se plátno vešlo celé
+    let s = Math.min(cw / CANVAS_W, ch / CANVAS_H);
+    
+    // Vypočítáme posun pro přesné vycentrování
+    let tx = (cw - CANVAS_W * s) / 2;
+    let ty = (ch - CANVAS_H * s) / 2;
+    
+    // Aplikace na DOM element canvasu
+    let cvs = select('canvas');
+    if(cvs) {
+        cvs.elt.style.transform = `translate(${tx}px, ${ty}px) scale(${s})`;
+    }
+    
+    // Uložíme do globální proměnné pro výpočet pozice myši
+    view.scale = s;
+    view.x = tx;
+    view.y = ty;
+}
+
+function windowResized() { resetView(); }
+
+// Pomocná funkce pro přepočet souřadnic myši z okna do plátna
+function getPointerPos() {
+    let mx = (winMouseX - view.x) / view.scale;
+    let my = (winMouseY - view.y) / view.scale;
+    return { x: mx, y: my };
+}
+
+// --- HLAVNÍ SMYČKA ---
+function draw() {
+    // 1. Kontrola času pro restart
+    if (millis() - lastLoopTime > LOOP_DURATION) {
+        initSystem();
+        lastLoopTime = millis();
+    }
+
+    // 2. Update agentů
+    for (let i = activeAgents.length - 1; i >= 0; i--) {
+        let a = activeAgents[i];
+        if (a.finished) { finishedAgents.push(a); activeAgents.splice(i, 1); continue; }
+        let branch = a.update();
+        if (branch) activeAgents.push(branch);
+        a.renderTip(); 
+        if (a.finished) { finishedAgents.push(a); activeAgents.splice(i, 1); }
+    }
+
+    // 3. Vykreslení
+    if (cfg.transparentBg) clear(); else background(cfg.bgColorHex);
+    image(pgRoots, 0, 0); 
+    drawStaticText();
+}
+
+// --- LOGIKA SYSTÉMU ---
+function initSystem() {
+    activeAgents = []; finishedAgents = [];
+    cols = Math.ceil(CANVAS_W / RES); rows = Math.ceil(CANVAS_H / RES);
+    grid = new Uint8Array(cols * rows);
+    
+    pgRoots.clear();
+    
+    let txt = HARDCODED_DATA.inputs.inputText;
+    let txtOff = HARDCODED_DATA.textOffset;
+    textCenterX = CANVAS_W / 2 + txtOff.x;
+    textCenterY = CANVAS_H / 2 + txtOff.y;
+    
+    pgTextDir = createGraphics(CANVAS_W, CANVAS_H);
+    pgTextDir.pixelDensity(1);
+    pgTextDir.background(0);
+    pgTextDir.fill(255);
+    pgTextDir.noStroke();
+    pgTextDir.textAlign(LEFT);
+    pgTextDir.textFont(font);
+    pgTextDir.textSize(cfg.fontSize);
+    
+    analyzedPoints = [];
+    let lines = txt.split('\n');
+    let lh = cfg.fontSize * 1.1;
+    let cy = (CANVAS_H / 2) - ((lines.length * lh) / 2) + (cfg.fontSize * 0.35) + txtOff.y;
+    let gIdx = 0;
+
+    for (let line of lines) {
+        let lw = 0;
+        for(let i=0; i<line.length; i++) {
+            lw += font.textBounds(line[i], 0, 0, cfg.fontSize).w + (i < line.length - 1 ? cfg.spacing + (kerningMap[gIdx + i] || 0) : 0);
+        }
+        let cx = (CANVAS_W - lw) / 2 + txtOff.x;
+        for (let i = 0; i < line.length; i++) {
+            pgTextDir.text(line[i], cx, cy);
+            analyzedPoints = analyzedPoints.concat(font.textToPoints(line[i], cx, cy, cfg.fontSize, { sampleFactor: 0.8, simplifyThreshold: 0 }));
+            cx += font.textBounds(line[i], 0, 0, cfg.fontSize).w + cfg.spacing + (kerningMap[gIdx] || 0);
+            gIdx++;
+        }
+        gIdx++; cy += lh;
+    }
+    
+    pgTextDir.loadPixels();
+    
+    let pad = Math.max(5, cfg.zoneDist / 1.5);
+    for (let y = 0; y < CANVAS_H; y += RES) {
+        for (let x = 0; x < CANVAS_W; x += RES) {
+            if (pgTextDir.pixels[(x + y * CANVAS_W) * 4] > 128) markGrid(x, y, pad);
+        }
+    }
+    
+    analyzeGeometry();
+    spawnRoots();
+}
+
+function analyzeGeometry() {
+    detectedSegments = [];
+    let corners = [];
+    for (let i = 0; i < analyzedPoints.length; i++) {
+        let pp = analyzedPoints[(i - 4 + analyzedPoints.length) % analyzedPoints.length];
+        let pc = analyzedPoints[i];
+        let pn = analyzedPoints[(i + 4) % analyzedPoints.length];
+        let angle = Math.abs(createVector(pc.x - pp.x, pc.y - pp.y).angleBetween(createVector(pn.x - pc.x, pn.y - pc.y)));
+        if (angle > cfg.corner) { 
+            if (corners.length === 0 || i - corners[corners.length-1] > 4) corners.push(i); 
+        }
+    }
+    for (let j = 0; j < corners.length; j++) {
+        let p1 = analyzedPoints[corners[j]];
+        let p2 = analyzedPoints[corners[(j + 1) % corners.length]];
+        let d = dist(p1.x, p1.y, p2.x, p2.y);
+        if (d > 2 && d < 35) { 
+            let mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2;
+            let v = createVector(p2.x - p1.x, p2.y - p1.y);
+            let n1 = v.copy().rotate(-HALF_PI).normalize();
+            let n2 = v.copy().rotate(HALF_PI).normalize();
+            let b1 = 0, b2 = 0;
+            [2, 6, 12].forEach(k => { 
+                if(getBrightness(Math.round(mx+n1.x*k), Math.round(my+n1.y*k))>100) b1++; 
+                if(getBrightness(Math.round(mx+n2.x*k), Math.round(my+n2.y*k))>100) b2++; 
+            });
+            let c = (b1 < b2) ? n1 : n2;
+            if (getBrightness(Math.round(mx + c.x * 6), Math.round(my + c.y * 6)) < 100) {
+                detectedSegments.push({ x: mx, y: my, angle: c.heading() + cfg.dir, width: d });
+            }
+        }
+    }
+}
+
+function spawnRoots() {
+    activeAgents = [];
+    let onlyManual = HARDCODED_DATA.inputs.onlyManualInput;
+    if (!onlyManual) { 
+        for (let seg of detectedSegments) { 
+            activeAgents.push(new Agent(seg.x - cos(seg.angle) * 1.5, seg.y - sin(seg.angle) * 1.5, seg.angle, cfg.zoneDist, cfg.width, true)); 
+        } 
+    }
+    for (let s of customSpawns) { 
+        activeAgents.push(new Agent(s.x, s.y, s.angle, cfg.zoneDist, s.width, true)); 
+    }
+}
+
+function drawStaticText() {
+    let txt = HARDCODED_DATA.inputs.inputText;
+    let txtOff = HARDCODED_DATA.textOffset;
+    fill(cfg.textColor); noStroke(); textAlign(LEFT); textFont(font); textSize(cfg.fontSize);
+    
+    let lines = txt.split('\n');
+    let lh = cfg.fontSize * 1.1;
+    let cy = (CANVAS_H / 2) - ((lines.length * lh) / 2) + (cfg.fontSize * 0.35) + txtOff.y;
+    let gIdx = 0;
+
+    for (let line of lines) {
+        let lw = 0;
+        for(let i=0; i<line.length; i++) lw += font.textBounds(line[i], 0, 0, cfg.fontSize).w + (i < line.length - 1 ? cfg.spacing + (kerningMap[gIdx + i] || 0) : 0);
+        let cx = (CANVAS_W - lw) / 2 + txtOff.x;
+        for(let i = 0; i < line.length; i++) {
+            text(line[i], cx, cy);
+            cx += font.textBounds(line[i], 0, 0, cfg.fontSize).w + cfg.spacing + (kerningMap[gIdx] || 0);
+            gIdx++;
+        }
+        gIdx++; cy += lh;
+    }
+}
+
+// --- TŘÍDA AGENT (KOŘEN) ---
+class Agent {
+    constructor(x, y, angle, tunnelWidth, startWeight, isMain) {
+        this.path = []; this.pos = createVector(x, y); 
+        this.angle = angle; this.startAngle = angle;
+        this.tunnelWidth = tunnelWidth; this.startWeight = startWeight; 
+        
+        this.speed = Math.max(0.5, cfg.speed * random(1.0 - (cfg.speedVar * 0.5), 1.0 + cfg.speedVar));
+        this.noiseOffset = random(1000); 
+        this.spiralFreq = random(0.02, 0.06); 
+        this.spiralPhase = random(TWO_PI); 
+        this.spiralDirection = random() > 0.5 ? 1 : -1; 
+        this.finished = false; 
+        this.lifeMult = random(0.8, 1.2); 
+        this.maxLen = cfg.life * this.lifeMult;
+        this.stress = 0; this.age = 0; 
+        
+        this.path.push({ vec: this.pos.copy(), thick: this.startWeight });
+        markGrid(this.pos.x, this.pos.y, this.tunnelWidth / 2);
+    }
+
+    update() {
+        if (this.finished) return null;
+        this.age++; 
+        let curDist = this.path.length * this.speed; 
+        
+        if (random() < cfg.textChance && this.path.length > 10) this.spawnInfoText();
+
+        let heading = p5.Vector.fromAngle(this.startAngle);
+        
+        if (curDist >= cfg.straight) {
+            let baseAngle = this.angle; 
+            if (cfg.curl > 0) { 
+                let nVal = noise(this.pos.x * 0.005, this.pos.y * 0.005, this.noiseOffset); 
+                baseAngle += map(nVal, 0, 1, -1, 1) * map(cfg.curl, 0, 1000, 0, 0.2); 
+            }
+            this.angle = baseAngle; heading = p5.Vector.fromAngle(this.angle);
+            
+            if(cfg.spiral > 0) { 
+                let mod = noise(curDist * 0.01, this.noiseOffset); 
+                heading.rotate(sin(curDist * (this.spiralFreq * map(mod, 0, 1, 0.7, 1.3)) + this.spiralPhase) * cfg.spiral * 8.0 * this.spiralDirection); 
+            }
+            if (cfg.grav > 0) heading.lerp(createVector(textCenterX - this.pos.x, textCenterY - this.pos.y).normalize(), cfg.grav);
+        }
+
+        // --- INTERAKCE S MYŠÍ ---
+        if (cfg.mouseForce > 0) {
+            let p = getPointerPos();
+            let mp = createVector(p.x, p.y);
+            let d = this.pos.dist(mp);
+            if (d < 350) {
+                 let force = p5.Vector.sub(this.pos, mp).normalize().mult(map(d, 0, 350, cfg.mouseForce * 0.2, 0));
+                 heading.add(force);
+            }
+        }
+
+        // ZONES FORCE
+        for(let z of zones) {
+            let d = (z.shape === 'square') ? max(abs(this.pos.x - z.x), abs(this.pos.y - z.y)) : dist(this.pos.x, this.pos.y, z.x, z.y);
+            if (d < z.radius) {
+                let f = map(z.strength, 0, 100, 0, 1.0) * map(d, 0, z.radius, 1, 0); 
+                if (z.mode === 'direction') { 
+                    let desired = p5.Vector.sub(createVector(z.x, z.y), this.pos); 
+                    if (z.type === 'repel') desired.mult(-1); 
+                    desired.normalize(); heading.lerp(desired, f * 0.2); 
+                } else { 
+                    let force = p5.Vector.sub(createVector(z.x, z.y), this.pos); 
+                    force.normalize(); 
+                    if (z.type === 'repel') { force.mult(-1); if (d < z.radius * 0.2) this.stress += 0.1; } 
+                    heading.add(force.mult(f * 2.0)); 
+                }
+            }
+        }
+
+        // Collision & Stress
+        if (cfg.stressSens > 0 && curDist > cfg.straight) { 
+            let sd = this.tunnelWidth * 2.2; 
+            let lHit = checkCollision(this.pos.x + cos(this.angle-0.7)*sd, this.pos.y + sin(this.angle-0.7)*sd); 
+            let rHit = checkCollision(this.pos.x + cos(this.angle+0.7)*sd, this.pos.y + sin(this.angle+0.7)*sd);
+            if (lHit) { heading.add(p5.Vector.fromAngle(this.angle + HALF_PI).setMag(cfg.stressSens * 0.8)); this.stress += 0.02 * cfg.stressSens; }
+            if (rHit) { heading.add(p5.Vector.fromAngle(this.angle - HALF_PI).setMag(cfg.stressSens * 0.8)); this.stress += 0.02 * cfg.stressSens; }
+            if (lHit && rHit) this.stress += 0.05 * cfg.stressSens;
+            this.stress = constrain(this.stress, 0, 1.0);
+        } else this.stress *= 0.95;
+
+        // Next position
+        let idealAngle = heading.heading(); 
+        let found = false, bestAngle = this.angle;
+        let step = 0.25; 
+        let scanRange = PI * 0.6 * ((this.stress > 0.5) ? 1.5 : 1.0);
+        let checkAngles = [0]; 
+        for(let i = 1; i * step <= scanRange; i++) { checkAngles.push(i*step); checkAngles.push(-i*step); }
+        
+        for (let off of checkAngles) {
+            let ta = idealAngle + off;
+            let tx = this.pos.x + cos(ta) * (this.tunnelWidth + 6), ty = this.pos.y + sin(ta) * (this.tunnelWidth + 6);
+            if (curDist < 15 || !checkCollision(tx, ty)) { bestAngle = ta; found = true; break; }
+        }
+
+        if (found) {
+            this.angle = bestAngle; 
+            this.pos.add(p5.Vector.fromAngle(this.angle).setMag(this.speed));
+            
+            let effMaxLen = this.maxLen * (1.0 - (this.stress * 0.5));
+            let fadeStart = effMaxLen * (cfg.fade / 100);
+            let remaining = Math.max(0, 1.0 - (curDist / effMaxLen));
+            let w = this.startWeight * Math.pow(remaining, map(cfg.fade, 0, 100, 1.0, 20.0));
+            if(curDist <= fadeStart && cfg.fade > 0) w = this.startWeight;
+            if(this.stress > 0.3) w *= 0.9;
+
+            this.path.push({ vec: this.pos.copy(), thick: Math.max(w, 0.1) });
+            markGrid(this.pos.x, this.pos.y, this.tunnelWidth);
+            
+            if (curDist > cfg.straight && w > 3 && random() < cfg.branch && this.stress < 0.3) {
+                let ba = this.angle + (random() > 0.5 ? random(0.5, 1.0) : random(-1.0, -0.5));
+                return new Agent(this.pos.x, this.pos.y, ba, this.tunnelWidth * 0.7, Math.max(w * 0.6, 1.5), false);
+            }
+        } else this.finished = true;
+        
+        if (this.path.length * this.speed > this.maxLen || (this.stress >= 1.0)) this.finished = true;
+        return null;
+    }
+
+    renderTip() {
+        if (this.path.length < 1) return;
+        let p = this.path[this.path.length-1];
+        
+        let cStart = color(cfg.rootColorStartHex);
+        let cMid = color(cfg.rootColorMidHex);
+        let cEnd = color(cfg.rootColorEndHex);
+        
+        let ageProgress = this.age / this.maxLen;
+        let t = constrain(ageProgress * cfg.colorSpeed * 1.5, 0, 1.0);
+        let baseColor = (t < 0.5) ? lerpColor(cStart, cMid, map(t, 0, 0.5, 0, 1)) : lerpColor(cMid, cEnd, map(t, 0.5, 1.0, 0, 1));
+        
+        let cStress = color(cfg.stressColorHex);
+        let cFinal = lerpColor(baseColor, cStress, Math.min(this.stress * 4.0, 1.0) * cfg.masterColor);
+        
+        pgRoots.noStroke();
+        cFinal.setAlpha(cfg.alpha);
+        pgRoots.fill(cFinal);
+        pgRoots.circle(p.vec.x, p.vec.y, p.thick);
+    }
+
+    spawnInfoText() {
+        let p = this.path[this.path.length - 1]; if(!p) return;
+        pgRoots.push(); 
+        pgRoots.translate(p.vec.x, p.vec.y); 
+        pgRoots.noStroke(); pgRoots.fill(cfg.textColor);
+        let s = random(cfg.textSize * 0.5, cfg.textSize * 1.5);
+        pgRoots.textSize(s); pgRoots.textFont('monospace'); pgRoots.textAlign(LEFT, CENTER);
+        let str = cfg.textFmt.replace('{S}', this.stress.toFixed(2)).replace('{A}', degrees(this.angle).toFixed(0));
+        pgRoots.text(str, 12, 0); 
+        pgRoots.fill(255, 255, 0); pgRoots.circle(0,0, 3); 
+        pgRoots.pop();
+    }
+}
+
+// --- POMOCNÉ FUNKCE ---
+function checkCollision(cx, cy) { 
+    let gx = Math.floor(cx / RES), gy = Math.floor(cy / RES); 
+    if (gx < 0 || gx >= cols || gy < 0 || gy >= rows) return false; 
+    return grid[gx + gy * cols] === 1; 
+}
+function markGrid(cx, cy, radius) { 
+    let r = Math.ceil(radius / RES), gx = Math.floor(cx / RES), gy = Math.floor(cy / RES); 
+    for (let y = -r; y <= r; y++) 
+        for (let x = -r; x <= r; x++) 
+            if (x*x + y*y <= r*r) { 
+                let idx = (gx + x) + (gy + y) * cols; 
+                if (idx >= 0 && idx < grid.length) grid[idx] = 1; 
+            } 
+}
+function getBrightness(x, y) { 
+    if (x < 0 || x >= CANVAS_W || y < 0 || y >= CANVAS_H) return 0; 
+    return pgTextDir.pixels[(x + y * CANVAS_W) * 4]; 
+}
+</script>
+</body>
+</html>

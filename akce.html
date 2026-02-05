@@ -1,0 +1,1195 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <title>Roots Generator - V16 Clean (No Audio/Blueprint/Overlay)</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.6.0/p5.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+
+    <style>
+        /* --- STYLY --- */
+
+        /* Lokální font StackSansNotch pro sidebar */
+        @font-face {
+            font-family: 'StackSansNotch';
+            src: url('StackSansNotch-VariableFont_wght.ttf') format('truetype');
+            font-weight: 100 900;
+        }
+
+        body { 
+            margin: 0; padding: 0; 
+            overflow: hidden; 
+            background: #111; color: #fff; font-family: sans-serif;
+            display: flex; 
+            height: 100vh; width: 100vw;
+        }
+        
+        #controls {
+            position: relative; 
+            width: 360px; min-width: 360px;
+            height: 100%;
+            background: #0a0a0a; 
+            padding: 15px; 
+            border-right: 1px solid #444;
+            overflow-y: auto;
+            z-index: 20;
+            box-sizing: border-box;
+            box-shadow: 5px 0 15px rgba(0,0,0,0.5);
+            transition: margin-left 0.4s cubic-bezier(0.25, 1, 0.5, 1);
+            font-family: 'StackSansNotch', sans-serif; /* Sidebar font */
+        }
+
+        #controls.hidden {
+            margin-left: -360px;
+        }
+
+        #canvas-container {
+            position: relative;
+            flex-grow: 1; 
+            height: 100%;
+            overflow: hidden;
+            background-color: #050505; 
+            background-image: radial-gradient(#ffffff 1px, transparent 1px);
+            background-size: 40px 40px;
+            background-blend-mode: overlay;
+            opacity: 1;
+            cursor: default;
+            transition: all 0.4s ease;
+        }
+
+        canvas { 
+            display: block;
+            transform-origin: 0 0; 
+            box-shadow: 0 0 50px rgba(0,0,0,0.8); 
+        }
+
+        /* --- TLAČÍTKA NA OKRAJÍCH --- */
+        .edge-btn {
+            position: fixed;
+            z-index: 100;
+            width: 40px;
+            height: 40px;
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid #00ffcc;
+            color: #00ffcc;
+            font-size: 18px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            border-radius: 5px;
+            transition: all 0.2s;
+            backdrop-filter: blur(5px);
+        }
+
+        .edge-btn:hover {
+            background: #00ffcc;
+            color: #000;
+            box-shadow: 0 0 15px #00ffcc;
+            transform: scale(1.1);
+        }
+
+        #btnEdgeL { top: 50%; left: 0; transform: translateY(-50%); border-radius: 0 5px 5px 0; border-left: none; }
+        #btnEdgeR { top: 50%; right: 0; transform: translateY(-50%); border-radius: 5px 0 0 5px; border-right: none; }
+        #btnEdgeT { left: 50%; top: 0; transform: translateX(-50%); border-radius: 0 0 5px 5px; border-top: none; }
+        #btnEdgeB { left: 50%; bottom: 0; transform: translateX(-50%); border-radius: 5px 5px 0 0; border-bottom: none; }
+
+        /* UI PRVKY SIDEBARU */
+        #controls::-webkit-scrollbar { width: 8px; }
+        #controls::-webkit-scrollbar-track { background: #111; }
+        #controls::-webkit-scrollbar-thumb { background: #444; border-radius: 4px; }
+
+        textarea { 
+            width: 95%; height: 60px; padding: 8px; margin-bottom: 5px; 
+            background: #222; border: 1px solid #555; color: white; 
+            font-weight: bold; font-family: sans-serif; resize: vertical;
+        }
+        
+        .btn-row { display: flex; gap: 10px; margin-bottom: 10px; }
+        button { padding: 12px; flex: 1; cursor: pointer; border: 1px solid #333; border-radius: 4px; font-weight: bold; color: #fff; background: #111; transition: 0.2s; font-size: 11px; text-transform: uppercase; }
+        button:hover { opacity: 0.95; background: #222; color: #fff; }
+        
+        #btnStart { background: transparent !important; color: #fff !important; border-color: #444; }
+        #btnReset { background: transparent !important; color: #fff !important; border-color: #444; }
+        #btnExport { background: transparent !important; color: #fff !important; border-color: #444; }
+        #btnRec { background: transparent !important; color: #fff !important; border-color: #444; }
+        #btnRender { background: transparent !important; color: #fff !important; border-color: #444; }
+        #btnDebug { background: transparent !important; color: #fff !important; border-color: #444; }
+        #btnGrid { background: transparent !important; color: #fff !important; border: 1px solid rgba(255,255,255,0.06); }
+        #btnHQPNG { background: transparent !important; color: #fff !important; border: 2px solid rgba(255,255,255,0.06); }
+        #btnAddZone { background: transparent !important; color: #fff !important; margin-bottom: 10px; width: 100%; }
+        #btnResize { background: transparent !important; color: #fff !important; border: 1px solid rgba(255,255,255,0.06); margin-top: 5px;}
+        #btnManualMode { background: transparent !important; color: #fff !important; border: 2px dashed rgba(255,255,255,0.06); }
+        .manual-active { background: transparent !important; color: #fff !important; border: 2px solid rgba(255,255,255,0.12) !important; }
+        #btnResetView { background: transparent !important; color: #fff !important; border: 1px solid rgba(255,255,255,0.06); font-size: 10px; padding: 5px; }
+
+        .btn-bake { background: transparent !important; color: #fff !important; font-size: 11px; width: 100%; margin-bottom: 5px; border: 2px solid rgba(255,255,255,0.06); }
+        .btn-clear-spawns { background: transparent !important; color: #fff !important; font-size: 10px; width: 100%; margin-bottom: 10px; border: 1px solid rgba(255,255,255,0.06); }
+
+        .btn-save { background: #444; color: #fff; font-size: 11px; padding: 8px; border: 1px solid #666; }
+        .btn-save:hover { background: #666; }
+        .save-section { background: #222; padding: 10px; border-radius: 5px; margin-bottom: 15px; border: 1px solid #444; }
+
+        .slider-group { margin-top: 12px; color: #ccc; font-size: 11px; }
+        label { display: flex; justify-content: space-between; margin-bottom: 3px;}
+        input[type=range] { width: 100%; cursor: pointer; accent-color: #bfff00; }
+        
+        input[type=color] { width: 100%; height: 25px; border: none; cursor: pointer; background: none; padding: 0;}
+        input[type=text], input[type=number] { width: 95%; padding: 5px; background: #222; border: 1px solid #555; color: #00ffff; font-family: monospace; }
+        input[type=file] { display: none; } 
+
+        h4 { margin: 15px 0 5px 0; color: #bfff00; font-size: 12px; text-transform: uppercase; border-bottom: 1px solid #444; padding-bottom: 5px; }
+        
+        .kerning-list-container, .zones-list-container { background: #1a1a1a; border: 1px solid #444; border-radius: 4px; max-height: 250px; overflow-y: auto; padding: 5px; margin-bottom: 10px; }
+        .kerning-row { display: flex; align-items: center; justify-content: space-between; background: #2a2a2a; margin-bottom: 2px; padding: 4px 8px; border-radius: 3px; font-family: monospace; font-size: 13px; }
+        .kerning-label { color: #aaa; width: 60px; }
+        .kerning-controls { display: flex; align-items: center; gap: 5px; }
+        .k-btn { background: #444; color: #fff; border: 1px solid #666; width: 30px; height: 30px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 14px; border-radius: 3px; font-weight: bold; padding: 0; }
+        .k-btn:hover { background: #666; border-color: #888; }
+        .kerning-value { color: #00ffff; width: 40px; text-align: center; font-weight: bold; }
+
+        .zone-item { background: #222; border: 1px solid #555; border-radius: 4px; padding: 8px; margin-bottom: 8px; transition: background 0.2s; }
+        .zone-item:hover { background: #333; }
+        .zone-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+        .zone-title { font-weight: bold; font-size: 12px; color: #fff; }
+        
+        .btn-del-zone { background: #ff3333; color: white; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; font-size: 10px; padding: 0; flex: none; border-radius: 4px; margin-left: 2px;}
+        .btn-dup-zone { background: #00ccff; color: black; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; font-size: 10px; padding: 0; flex: none; border-radius: 4px; margin-left: 2px;}
+        .btn-dup-zone:hover { opacity: 0.8; }
+
+        .zone-controls select { background: #333; color: #fff; border: 1px solid #555; font-size: 10px; width: 100%; margin-bottom: 5px; }
+        .zone-row-input { display: flex; gap: 5px; align-items: center; font-size: 10px; color: #aaa; margin-bottom: 2px; }
+        .zone-row-input input { flex: 1; }
+        
+        .note { color: #aaa;  font-size: 10px; margin-bottom: 5px;}
+        
+        @keyframes blink { 50% { opacity: 0; } }
+        .rec-active { animation: blink 1s linear infinite; background: #ff0000 !important; color: white !important; box-shadow: 0 0 10px #ff0000; }
+        .render-active { animation: blink 1s linear infinite; background: #ffaa00 !important; color: black !important; }
+
+        .zoom-hint { position: absolute; bottom: 10px; right: 10px; background: rgba(0,0,0,0.7); padding: 10px; border-radius: 5px; font-size: 12px; pointer-events: none; z-index: 5; color: #aaa; }
+    </style>
+</head>
+<body>
+
+<button id="btnEdgeL" class="edge-btn" onclick="toggleSidebar()" title="Skrýt/Zobrazit Panel">◀</button>
+<button id="btnEdgeT" class="edge-btn" onclick="resetView()" title="Centrovat pohled">⟲</button>
+<button id="btnEdgeR" class="edge-btn" onclick="downloadHQImage()" title="Rychlý Screenshot">📸</button>
+<button id="btnEdgeB" class="edge-btn" onclick="togglePlay()" title="Start/Stop">⏯</button>
+
+<div id="controls">
+    
+    <div class="control-top" style="margin-bottom:12px;">
+        <div class="btn-row">
+            <button id="btnStart" onclick="togglePlay()">START</button>
+            <button id="btnReset" onclick="manualReset()">RESTART</button>
+        </div>
+
+        <div class="slider-group" style="margin-top:10px; background:#111; padding:8px; border-radius:6px; border:1px solid rgba(255,255,255,0.03);">
+            <label style="font-weight:bold;">🎨 Barvy KOŘENŮ</label>
+            <div style="display:flex; gap:8px; margin-top:6px; align-items:center;">
+                <div style="flex:1;">
+                    <label style="font-size:11px; color:#ccc;">Start</label>
+                    <input type="color" id="rootColorStartInput" value="#ffffff" oninput="updateSettingsCache()">
+                </div>
+                <div style="flex:1;">
+                    <label style="font-size:11px; color:#ccc;">Střed</label>
+                    <input type="color" id="rootColorMidInput" value="#00ff88" oninput="updateSettingsCache()">
+                </div>
+                <div style="flex:1;">
+                    <label style="font-size:11px; color:#ccc;">Konec</label>
+                    <input type="color" id="rootColorEndInput" value="#444444" oninput="updateSettingsCache()">
+                </div>
+            </div>
+            <div style="display:flex; gap:8px; margin-top:8px; align-items:center;">
+                <div style="flex:1;">
+                    <label style="font-size:11px; color:#ccc;">Rychlost přechodu</label>
+                    <input type="range" id="colorSpeedSlider" min="0.1" max="5.0" step="0.1" value="1.0">
+                </div>
+                <div style="flex:1;">
+                    <label style="font-size:11px; color:#ccc;">Barva STRESU</label>
+                    <input type="color" id="stressColorInput" value="#0044ff" oninput="updateSettingsCache()">
+                </div>
+            </div>
+        </div>
+
+        <h4 style="margin-top:12px;">Biologie &amp; Fyzika</h4>
+        <div class="slider-group">
+            <label>Cirkumnutace (Spirála) <span id="valSpiral">15</span></label>
+            <input type="range" id="spiralSlider" min="0" max="50" value="15">
+        </div>
+        <div class="slider-group">
+            <label>Fasciace (Shlukování) <span id="valBundle">30</span></label>
+            <input type="range" id="bundleSlider" min="0" max="100" value="30">
+        </div>
+        <div class="slider-group">
+            <label>Rovný růst (Start) <span id="valStraight">40</span></label>
+            <input type="range" id="straightSlider" min="0" max="300" value="40">
+        </div>
+        <div class="slider-group">
+            <label>Délka života <span id="valLife">1500</span></label>
+            <input type="range" id="lifeSlider" min="0" max="30000" step="100" value="1500">
+        </div>
+        <div class="slider-group">
+            <label>Reakce na málo místa <span id="valStress">80</span></label>
+            <input type="range" id="stressSlider" min="0" max="100" value="80">
+        </div>
+        <div class="slider-group">
+            <label>Gravitace ke středu <span id="valGrav">15</span></label>
+            <input type="range" id="gravSlider" min="0" max="50" value="15">
+        </div>
+        <div class="slider-group">
+            <label>Divokost (Noise) <span id="valCurl">40</span></label>
+            <input type="range" id="curlSlider" min="0" max="1000" value="40">
+        </div>
+        <div class="slider-group">
+            <label>Šance na rozvětvení <span id="valBranch">2.5</span>%</label>
+            <input type="range" id="branchSlider" min="0" max="8" step="0.5" value="2.5">
+        </div>
+
+        <label style="margin-top:12px; display:block; font-weight:bold;">Text (Enter pro nový řádek):</label>
+        <textarea id="inputText" oninput="resetKerningSystem()">Flow
+Roots</textarea>
+        <div class="btn-row" style="margin-top:8px;">
+            <button class="btn-save" onclick="saveToLocal()">💾 ULOŽIT</button>
+            <button class="btn-save" onclick="loadFromLocal()">📂 NAČÍST</button>
+        </div>
+    </div>
+
+    <div class="slider-group" style="color: #ffffff; border: 1px solid #777; padding: 8px; border-radius: 4px; margin-bottom: 10px; background: #222;">
+        <label style="font-weight:bold; color:#00ff00;">📏 VELIKOST PLÁTNA</label>
+        <div style="display:flex; gap:5px; margin-top:5px;">
+            <div style="flex:1">
+                <label style="font-size:9px; color:#aaa;">Šířka (px)</label>
+                <input type="number" id="inputCanvasW" value="4000" style="width:90%">
+            </div>
+            <div style="flex:1">
+                <label style="font-size:9px; color:#aaa;">Výška (px)</label>
+                <input type="number" id="inputCanvasH" value="3000" style="width:90%">
+            </div>
+        </div>
+        <button id="btnResize" onclick="applyCanvasSize()">ZMĚNIT ROZLIŠENÍ</button>
+    </div>
+    
+    <div class="btn-row">
+        <button id="btnHQPNG" onclick="downloadHQImage()">📸 ULOŽIT HQ PNG</button>
+    </div>
+    <div class="btn-row">
+        <button id="btnRec" onclick="toggleRecord()">🔴 REC VIDEO (WEBM)</button>
+        <button id="btnRender" onclick="toggleRender()">🎞 RENDER FRAMES (ZIP)</button>
+    </div>
+    
+    <div class="btn-row" style="flex-direction: column; gap: 0;">
+        <button id="btnBatch" onclick="startBatchProcess()" style="background: #ff00ff; color: #fff; border: 2px solid #fff; width: 100%;">🚀 AUTO BATCH 20x</button>
+        <div class="slider-group" style="color: #ff00ff; border: 1px solid #ff00ff; padding: 5px; border-radius: 4px; margin-top: 5px; background: rgba(255, 0, 255, 0.05);">
+            <label>Limit trvání (Batch) <span id="valBatchTime">1000</span> frames</label>
+            <input type="range" id="batchTimeSlider" min="100" max="5000" step="100" value="1000" oninput="updateBatchTime(this.value)">
+        </div>
+    </div>
+
+    <div class="btn-row" style="margin-top: 10px;">
+        <button id="btnExport" onclick="downloadSVG()">SVG EXPORT</button>
+        <button id="btnGrid" onclick="toggleGrid()">GRID MODE: OFF</button>
+    </div>
+
+    <div class="btn-row">
+        <button id="btnDebug" onclick="toggleDebug()">DEBUG SMĚRU</button>
+    </div>
+
+    <h4 style="color:#00ffcc; border-bottom:1px solid #00ffcc;">🌱 MANUÁLNÍ BODY RŮSTU</h4>
+    
+    <button class="btn-bake" onclick="bakeAutoToManual()">⬇ PŘEVÉST AUTO DO SEZNAMU</button>
+    <button class="btn-clear-spawns" onclick="clearAllSpawns()">🗑 SMAZAT VŠECHNY BODY</button>
+    
+    <button id="btnManualMode" onclick="toggleManualMode()">✏️ PŘIDAT MANUÁLNÍ KOŘENY</button>
+    <p class="note" id="manualNote" style="display:none; color:#00ffcc;">Klikni do plátna pro přidání kořene.</p>
+    
+    <div class="slider-group">
+        <label style="cursor:pointer; color:#00ffcc;">
+            <input type="checkbox" id="onlyManualInput" onchange="manualReset()"> POUŽÍT JEN MANUÁLNÍ BODY
+        </label>
+    </div>
+
+    <div id="manualSpawnsList" class="zones-list-container"></div>
+
+    <h4>Body síly</h4>
+    <button id="btnAddZone" onclick="addZone()">+ PŘIDAT NOVÝ BOD</button>
+    <div id="zonesList" class="zones-list-container"></div>
+
+    <div class="slider-group">
+        <label>Úhel Mřížky (Grid) <span id="valGridAngle">45</span>°</label>
+        <input type="range" id="gridAngleSlider" min="1" max="90" step="1" value="45">
+    </div>
+
+    <h4>Individuální Kerning</h4>
+    <div id="kerningList" class="kerning-list-container"></div>
+
+    <h4>🎨 BARVY PROSTŘEDÍ</h4>
+    <div class="slider-group" style="background:#222; padding:5px; border-radius:4px; border:1px solid #555;">
+        <label>Barva PLÁTNA (Pozadí)</label>
+        <div style="display:flex; align-items:center; gap:10px;">
+            <input type="color" id="bgColorInput" value="#050505" oninput="manualReset()">
+            <label style="font-size:10px; cursor:pointer;">
+                <input type="checkbox" id="transparentBgInput" onchange="updateSettingsCache()"> Průhledné
+            </label>
+        </div>
+    </div>
+    <div class="slider-group" style="background:#222; padding:5px; border-radius:4px; border:1px solid #555;">
+        <label>Barva TEXTU</label>
+        <input type="color" id="textColorInput" value="#ffffff" oninput="manualReset()">
+    </div>
+
+    <h4>Nastavení vzhledu</h4>
+    <div class="slider-group">
+        <label>Šance na Info Text <span id="valTextChance">0</span>%</label>
+        <input type="range" id="textChanceSlider" min="0" max="10" step="0.01" value="0">
+    </div>
+    <div class="slider-group">
+        <label>Velikost Info Textu <span id="valInfoTextSize">10</span>px</label>
+        <input type="range" id="infoTextSizeSlider" min="5" max="50" value="10">
+    </div>
+    <div class="slider-group">
+        <label>Formát textu</label>
+        <input type="text" id="textFormatInput" value="S:{S} A:{A}°">
+    </div>
+
+    <div class="slider-group">
+        <label>Síla odpuzování myší <span id="valMouseForce">80</span></label>
+        <input type="range" id="mouseForceSlider" min="0" max="100" value="80">
+    </div>
+
+    <div class="slider-group">
+        <label>Míchání barev (Stres) <span id="valColorStress">50</span>%</label>
+        <input type="range" id="colorStressSlider" min="0" max="100" value="50">
+    </div>
+
+    <div class="slider-group">
+        <label>Globální Rychlost <span id="valSpeed">3.0</span></label>
+        <input type="range" id="speedSlider" min="0.5" max="10.0" step="0.1" value="3.0">
+    </div>
+    <div class="slider-group">
+        <label>Rozdíl rychlostí (Chaos) <span id="valSpeedVar">100</span>%</label>
+        <input type="range" id="speedVarSlider" min="0" max="200" value="100">
+    </div>
+
+    <div class="slider-group">
+        <label>Průhlednost (Alpha) <span id="valAlpha">180</span></label>
+        <input type="range" id="alphaSlider" min="10" max="255" value="180">
+    </div>
+
+    <h4>Nastavení Kořene</h4>
+    <div class="slider-group">
+        <label>Tloušťka u vzniku <span id="valWidth">10</span>px</label>
+        <input type="range" id="widthSlider" min="1" max="40" value="10" oninput="updateGlobalRootWidth(this.value)">
+    </div>
+    <div class="slider-group">
+        <label>Agresivita ztenčování <span id="valFade">20</span>%</label>
+        <input type="range" id="fadeSlider" min="0" max="100" value="20">
+    </div>
+
+    <h4>Nastavení Textu</h4>
+      <div class="slider-group">
+        <label>Citlivost rohů <span id="valCorner">0.8</span></label>
+        <input type="range" id="cornerSlider" min="0.1" max="2.5" step="0.1" value="0.8">
+    </div>
+    <div class="slider-group">
+        <label>Korekce směru <span id="valDir">0</span>°</label>
+        <input type="range" id="dirSlider" min="-3.14" max="3.14" step="0.1" value="0">
+    </div>
+    <div class="slider-group">
+        <label>Globální mezery <span id="valSpacing">15</span></label>
+        <input type="range" id="spacingSlider" min="0" max="100" value="15">
+    </div>
+    <div class="slider-group">
+        <label>Odstup kořenů (Kolize) <span id="valZone">12</span></label>
+        <input type="range" id="zoneSlider" min="8" max="30" value="12">
+    </div>
+    <div class="slider-group">
+        <label>Velikost fontu <span id="valFontSize">100</span>px</label>
+        <input type="range" id="fontSizeSlider" min="50" max="500" value="100">
+    </div>
+</div>
+
+<div id="canvas-container">
+</div>
+
+<script>
+let grid, agents = [], font, cols, rows;
+let activeAgents = [];
+let finishedAgents = [];
+let analyzedPoints = [], detectedSegments = [];
+let fontSize, textCenterX, textCenterY;
+let pgTextDir, pgRoots; 
+let globalCharSpacing = 15;
+let kerningMap = [], zones = [], exportedTexts = [];
+let zoneCounter = 0, draggingZone = null, resizingZone = null, dragOffset = {x: 0, y: 0};
+
+// --- BATCH VARIABLES ---
+let isBatchProcessing = false;
+let batchCount = 0;
+let batchLimit = 20;
+let batchTimer = 0;
+let batchMaxTime = 1000; 
+
+// --- MOVING TEXT VARIABLES ---
+let textOffset = { x: 0, y: 0 };
+let isMovingText = false; 
+let textDragState = { active: false, startX: 0, startY: 0, initialOffX: 0, initialOffY: 0 };
+
+// --- VIEWPORT ---
+let view = { scale: 1.0, x: 0, y: 0 };
+let isPanning = false;
+let startPan = { x: 0, y: 0 };
+
+// --- CUSTOM SPAWN POINTS ---
+let customSpawns = [];
+let isManualMode = false;
+let highlightedSpawnId = null;
+
+// --- RECORDING ---
+let mediaRecorder;
+let recordedChunks = [];
+let isRecordingVideo = false;
+
+// --- FRAME RENDER ---
+let isRenderingFrames = false;
+let zip = null;
+let frameExportCount = 0;
+
+// --- OPTIMIZATION CACHE ---
+let cfg = {}; 
+
+const COLOR_SENSITIVITY = 4.0;
+const RES = 2; 
+
+// !!! DYNAMIC CANVAS SIZE !!!
+let CANVAS_W = 4000; 
+let CANVAS_H = 3000; 
+
+const KERNING_STEP = 5; 
+const RAD_TO_DEG = 180 / Math.PI;
+const DEG_TO_RAD = Math.PI / 180;
+
+let isRunning = false;
+let showDebug = false;
+let gridMode = false;
+
+function preload() {
+    try { font = loadFont('Baskervville-VariableFont_wght - Copy.ttf'); } catch(e) { console.log("Font not found"); }
+}
+
+function setup() {
+    pixelDensity(1); 
+    
+    let cvs = createCanvas(CANVAS_W, CANVAS_H);
+    cvs.parent('canvas-container'); 
+    
+    pgRoots = createGraphics(CANVAS_W, CANVAS_H);
+    resetView();
+    
+    if(!font) font = loadFont('https://cdnjs.cloudflare.com/ajax/libs/topcoat/0.8.0/font/SourceCodePro-Bold.otf');
+    
+    let container = document.getElementById('canvas-container');
+    container.addEventListener('wheel', (e) => {
+        // Zoom disabled
+        e.preventDefault();
+        return;
+    }, { passive: false });
+
+    container.addEventListener('mousedown', (e) => {
+        // Panning disabled (middle-click / space + drag)
+    });
+
+    window.addEventListener('mouseup', () => {
+        if(isPanning) {
+            isPanning = false;
+            container.style.cursor = 'default';
+        }
+    });
+
+    window.addEventListener('mousemove', (e) => {
+        if (isPanning) {
+            view.x = e.clientX - startPan.x;
+            view.y = e.clientY - startPan.y;
+            updateTransform();
+        }
+    });
+
+    // UI Events
+    document.querySelectorAll('input[type=range]').forEach(el => {
+        if(el.classList.contains('zone-input') || el.classList.contains('spawn-input')) return; 
+        el.oninput = function() {
+            let labelId = 'val' + this.id.replace('Slider','').charAt(0).toUpperCase() + this.id.replace('Slider','').slice(1);
+            if(document.getElementById(labelId)) document.getElementById(labelId).innerText = this.value;
+            if(['cornerSlider', 'widthSlider', 'spacingSlider', 'dirSlider', 'straightSlider', 'fontSizeSlider', 'speedSlider'].includes(this.id)) {
+                if(analyzedPoints.length > 0) manualReset(); else initSystem();
+            }
+        };
+    });
+
+    updateSettingsCache();
+    background(cfg.bgColorHex);
+    if(localStorage.getItem('roots_autosave_v16_clean')) loadFromLocal(); else { createKerningUI(); initSystem(); }
+}
+
+function keyPressed() {
+    if (draggingZone) {
+        if (keyCode === DELETE || keyCode === BACKSPACE) { removeZone(draggingZone.id); draggingZone = null; return; }
+        if (key === 'd' || key === 'D') { duplicateZone(draggingZone.id); }
+    }
+}
+
+function toggleSidebar() {
+    let controls = document.getElementById('controls');
+    let btn = document.getElementById('btnEdgeL');
+    
+    controls.classList.toggle('hidden');
+    
+    if(controls.classList.contains('hidden')) {
+        btn.innerText = "▶";
+    } else {
+        btn.innerText = "◀";
+    }
+    
+    setTimeout(() => {
+        resetView();
+    }, 450); 
+}
+
+function updateTransform() {
+    let cvs = select('canvas');
+    if(cvs) cvs.elt.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.scale})`;
+}
+
+function resetView() {
+    let container = document.getElementById('canvas-container');
+    let cw = container.clientWidth, ch = container.clientHeight;
+    let s = Math.min(cw / CANVAS_W, ch / CANVAS_H) * 0.9;
+    view.scale = s; view.x = (cw - CANVAS_W * s) / 2; view.y = (ch - CANVAS_H * s) / 2;
+    updateTransform();
+}
+
+function getPointerPos() {
+    let rect = document.getElementById('canvas-container').getBoundingClientRect();
+    let clientX = winMouseX - rect.left, clientY = winMouseY - rect.top;
+    return { x: (clientX - view.x) / view.scale, y: (clientY - view.y) / view.scale };
+}
+
+function updateGlobalRootWidth(val) {
+    let w = parseFloat(val);
+    document.getElementById('valWidth').innerText = w;
+    customSpawns.forEach(s => s.width = w);
+    renderManualSpawnsUI();
+    manualReset();
+}
+
+function updateBatchTime(val) {
+    batchMaxTime = parseInt(val);
+    document.getElementById('valBatchTime').innerText = val;
+}
+
+function toggleTextMove(checked) { isMovingText = checked; }
+
+function toggleManualMode() {
+    isManualMode = !isManualMode;
+    let btn = document.getElementById('btnManualMode');
+    let note = document.getElementById('manualNote');
+    if(isManualMode) {
+        btn.classList.add('manual-active'); btn.innerText = "✅ UKONČIT EDITACI"; note.style.display = 'block';
+    } else {
+        btn.classList.remove('manual-active'); btn.innerText = "✏️ PŘIDAT MANUÁLNÍ KOŘENY"; note.style.display = 'none';
+    }
+}
+
+function bakeAutoToManual() {
+    if(detectedSegments.length === 0) {
+        let onlyMan = document.getElementById('onlyManualInput').checked;
+        document.getElementById('onlyManualInput').checked = false;
+        initSystem(); document.getElementById('onlyManualInput').checked = onlyMan;
+    }
+    let count = 0, defWidth = parseFloat(document.getElementById('widthSlider').value);
+    detectedSegments.forEach((seg, i) => {
+        customSpawns.push({ id: Date.now() + i + Math.random(), x: seg.x, y: seg.y, width: defWidth, angle: seg.angle }); count++;
+    });
+    document.getElementById('onlyManualInput').checked = true;
+    renderManualSpawnsUI(); manualReset(); alert(`Převedeno ${count} kořenů.`);
+}
+
+function clearAllSpawns() {
+    if(confirm("Opravdu smazat?")) { customSpawns = []; renderManualSpawnsUI(); manualReset(); }
+}
+
+function mousePressed() {
+    if (isPanning) return; 
+    let p = getPointerPos(); let mx = p.x, my = p.y;
+    if (isMovingText) {
+        textDragState.active = true; textDragState.startX = mx; textDragState.startY = my; textDragState.initialOffX = textOffset.x; textDragState.initialOffY = textOffset.y; return; 
+    }
+
+    if(isManualMode && mx >= 0 && mx <= CANVAS_W && my >= 0 && my <= CANVAS_H) {
+        customSpawns.push({ id: Date.now(), x: mx, y: my, width: parseFloat(document.getElementById('widthSlider').value), angle: random(TWO_PI) });
+        renderManualSpawnsUI(); if(!isRunning) manualReset(); return; 
+    }
+    for (let i = zones.length - 1; i >= 0; i--) { 
+        let z = zones[i]; let handleSize = 25 / view.scale; let distCenter = dist(mx, my, z.x, z.y);
+        let distEdge = (z.shape === 'square') ? max(abs(mx - z.x), abs(my - z.y)) : dist(mx, my, z.x, z.y);
+        if (abs(distEdge - z.radius) < (15 / view.scale)) { resizingZone = z; return; }
+        if (distCenter < handleSize) { draggingZone = z; dragOffset = {x: z.x - mx, y: z.y - my}; return; } 
+    }
+}
+
+function mouseDragged() {
+    if (isPanning) return;
+    let p = getPointerPos(); let mx = p.x, my = p.y;
+    if (textDragState.active) { textOffset.x = textDragState.initialOffX + (mx - textDragState.startX); textOffset.y = textDragState.initialOffY + (my - textDragState.startY); return; }
+    
+    if (draggingZone) { draggingZone.x = mx + dragOffset.x; draggingZone.y = my + dragOffset.y; }
+    if (resizingZone) {
+        let newRad = (resizingZone.shape === 'square') ? max(abs(mx - resizingZone.x), abs(my - resizingZone.y)) : dist(mx, my, resizingZone.x, resizingZone.y);
+        resizingZone.radius = max(20, newRad);
+        let input = document.getElementById(`zone-radius-${resizingZone.id}`); if(input) input.value = resizingZone.radius;
+    }
+}
+
+function mouseReleased() {
+    if (textDragState.active) { textDragState.active = false; manualReset(); }
+    draggingZone = null; resizingZone = null;
+}
+
+function removeManualSpawn(id) { customSpawns = customSpawns.filter(s => s.id !== id); renderManualSpawnsUI(); manualReset(); }
+function updateManualSpawn(id, key, val) { let s = customSpawns.find(s => s.id === id); if(s) { s[key] = parseFloat(val); manualReset(); } }
+function highlightSpawn(id) { highlightedSpawnId = id; }
+function renderManualSpawnsUI() {
+    let c = document.getElementById('manualSpawnsList');
+    c.innerHTML = customSpawns.map((s, i) => `
+        <div class="zone-item" style="border-left: 4px solid #00ffcc" onmouseenter="highlightSpawn(${s.id})" onmouseleave="highlightSpawn(null)">
+            <div class="zone-header"><span class="zone-title" style="color:#00ffcc">Kořen #${i+1}</span><button class="btn-del-zone" onclick="removeManualSpawn(${s.id})">X</button></div>
+            <div class="zone-row-input"><label>Tloušťka:</label><input type="range" class="spawn-input" min="1" max="100" value="${s.width}" oninput="updateManualSpawn(${s.id}, 'width', this.value)"></div>
+            <div class="zone-row-input"><label>Úhel:</label><input type="range" class="spawn-input" min="0" max="6.28" step="0.1" value="${s.angle}" oninput="updateManualSpawn(${s.id}, 'angle', this.value)"></div>
+        </div>`).join('');
+}
+
+function drawManualSpawnsPreview() {
+    if(isRunning) return; 
+    customSpawns.forEach(s => {
+        let isHigh = (s.id === highlightedSpawnId);
+        noFill(); stroke(isHigh ? '#ff0000' : '#00ffcc'); strokeWeight(isHigh ? 4 : 2); circle(s.x, s.y, s.width); 
+        let len = isHigh ? 60 : 40; line(s.x, s.y, s.x + cos(s.angle) * len, s.y + sin(s.angle) * len);
+        fill(isHigh ? '#ff0000' : '#00ffcc'); circle(s.x, s.y, isHigh ? 8 : 5);
+        if(isHigh) { noStroke(); fill(255); textSize(14); text("EDITUJI ZDE", s.x + 20, s.y); }
+    });
+}
+
+function applyCanvasSize() {
+    let w = parseInt(document.getElementById('inputCanvasW').value), h = parseInt(document.getElementById('inputCanvasH').value);
+    if(w > 0 && h > 0) { CANVAS_W = w; CANVAS_H = h; resizeCanvas(CANVAS_W, CANVAS_H); pgRoots.remove(); pgRoots = createGraphics(CANVAS_W, CANVAS_H); resetView(); manualReset(); }
+}
+
+function downloadHQImage() {
+    let btn = document.getElementById('btnHQPNG'); let oldText = btn.innerText; btn.innerText = "⏳ UKLÁDÁM...";
+    let tempCanvas = createGraphics(CANVAS_W, CANVAS_H);
+    
+    // 1. Pozadí
+    if (!cfg.transparentBg) {
+        tempCanvas.noTint();
+        tempCanvas.background(cfg.bgColorHex);
+    }
+    
+    // 2. Roots (nahoru)
+    tempCanvas.noTint();
+    tempCanvas.image(pgRoots, 0, 0);
+    
+    tempCanvas.elt.toBlob(function(blob) { saveAs(blob, `roots_HQ_${CANVAS_W}x${CANVAS_H}_${Date.now()}.png`); btn.innerText = oldText; tempCanvas.remove(); }, 'image/png', 1.0); 
+}
+
+function toggleRecord() {
+    let btn = document.getElementById('btnRec');
+    if (isRecordingVideo) {
+        mediaRecorder.stop(); isRecordingVideo = false; btn.innerHTML = "🔴 REC VIDEO (WEBM)"; btn.classList.remove("rec-active");
+    } else {
+        let canvasStream = document.querySelector('canvas').captureStream(60); 
+        // Audio stream removal - only canvas stream
+        let finalStream = canvasStream;
+        let options = { mimeType: 'video/webm;codecs=vp9', videoBitsPerSecond: 50000000 };
+        if (!MediaRecorder.isTypeSupported(options.mimeType)) options = { mimeType: 'video/webm', videoBitsPerSecond: 50000000 };
+        mediaRecorder = new MediaRecorder(finalStream, options); recordedChunks = [];
+        mediaRecorder.ondataavailable = function(e) { if (e.data.size > 0) recordedChunks.push(e.data); };
+        mediaRecorder.onstop = function() {
+            let blob = new Blob(recordedChunks, { type: 'video/webm' }); let url = URL.createObjectURL(blob);
+            let a = document.createElement('a'); a.style.display = 'none'; a.href = url; a.download = 'roots_recording_4k_hq.webm'; document.body.appendChild(a); a.click(); window.URL.revokeObjectURL(url);
+        };
+        mediaRecorder.start(); isRecordingVideo = true; btn.innerHTML = "⏹ STOP REC"; btn.classList.add("rec-active");
+    }
+}
+
+function toggleRender() {
+    let btn = document.getElementById('btnRender');
+    if(isRenderingFrames) {
+        isRenderingFrames = false; btn.innerHTML = "⏳ GENERUJI ZIP..."; btn.classList.remove("render-active");
+        zip.generateAsync({type:"blob"}).then(function(content) { saveAs(content, "roots_frames_sequence.zip"); btn.innerHTML = "🎞 RENDER FRAMES (ZIP)"; });
+    } else {
+        if(!isRunning) togglePlay();
+        zip = new JSZip(); frameExportCount = 0; isRenderingFrames = true; btn.innerHTML = "⏹ UKONČIT & ULOŽIT"; btn.classList.add("render-active");
+    }
+}
+
+// --- OPTIMIZATION CACHE ---
+function updateSettingsCache() {
+    cfg.speed = parseFloat(document.getElementById('speedSlider').value);
+    cfg.speedVar = parseInt(document.getElementById('speedVarSlider').value) / 100;
+    cfg.life = parseInt(document.getElementById('lifeSlider').value);
+    cfg.straight = parseInt(document.getElementById('straightSlider').value);
+    cfg.textChance = parseFloat(document.getElementById('textChanceSlider').value) / 100;
+    cfg.mouseForce = parseFloat(document.getElementById('mouseForceSlider').value);
+    cfg.spiral = parseInt(document.getElementById('spiralSlider').value) / 1000;
+    cfg.grav = parseInt(document.getElementById('gravSlider').value) / 1000;
+    cfg.stressSens = parseInt(document.getElementById('stressSlider').value) / 100;
+    cfg.gridAngle = parseFloat(document.getElementById('gridAngleSlider').value);
+    cfg.gridSnap = cfg.gridAngle * DEG_TO_RAD;
+    cfg.fade = parseInt(document.getElementById('fadeSlider').value);
+    cfg.branch = parseFloat(document.getElementById('branchSlider').value) / 100;
+    cfg.curl = parseInt(document.getElementById('curlSlider').value) / 100;
+    cfg.alpha = parseInt(document.getElementById('alphaSlider').value);
+    cfg.masterColor = parseInt(document.getElementById('colorStressSlider').value) / 100;
+    
+    cfg.stressColorHex = document.getElementById('stressColorInput').value;
+    cfg.rootColorStartHex = document.getElementById('rootColorStartInput').value;
+    cfg.rootColorMidHex = document.getElementById('rootColorMidInput').value;
+    cfg.rootColorEndHex = document.getElementById('rootColorEndInput').value;
+    cfg.colorSpeed = parseFloat(document.getElementById('colorSpeedSlider').value);
+    cfg.textColor = document.getElementById('textColorInput').value;
+    cfg.bgColorHex = document.getElementById('bgColorInput').value;
+    cfg.textSize = parseInt(document.getElementById('infoTextSizeSlider').value);
+    cfg.textFmt = document.getElementById('textFormatInput').value;
+    cfg.transparentBg = document.getElementById('transparentBgInput').checked;
+}
+
+// ==========================================
+// SAVE & LOAD SYSTEM
+// ==========================================
+function getSettingsObject() {
+    let inputs = {};
+    document.querySelectorAll('#controls input, #controls textarea').forEach(el => {
+        if(el.id && el.id !== 'fileInput') inputs[el.id] = el.type === 'checkbox' ? el.checked : el.value;
+    });
+    return { version: "3.0-V16-CLEAN", timestamp: Date.now(), inputs: inputs, zones: zones, kerning: kerningMap, zoneCounter: zoneCounter, customSpawns: customSpawns, view: view, textOffset: textOffset };
+}
+function applySettingsObject(data) {
+    if(!data) return;
+    if(data.inputs) { for (const [id, val] of Object.entries(data.inputs)) { let el = document.getElementById(id); if(el) { if(el.type === 'checkbox') el.checked = val; else el.value = val; if(el.type === 'range' && el.oninput) el.oninput(); } } if(data.inputs.inputCanvasW) CANVAS_W = parseInt(data.inputs.inputCanvasW); if(data.inputs.inputCanvasH) CANVAS_H = parseInt(data.inputs.inputCanvasH); }
+    if(data.zones) { zones = data.zones; renderZonesUI(); }
+    if(data.zoneCounter) zoneCounter = data.zoneCounter;
+    if(data.kerning) { kerningMap = data.kerning; createKerningUI(); kerningMap.forEach((val, idx) => { let disp = document.getElementById(`k-val-${idx}`); if(disp) disp.innerText = val; }); }
+    if(data.customSpawns) { customSpawns = data.customSpawns; renderManualSpawnsUI(); }
+    if(data.view) { view = data.view; updateTransform(); }
+    if(data.textOffset) textOffset = data.textOffset;
+    
+    resizeCanvas(CANVAS_W, CANVAS_H); pgRoots.remove(); pgRoots = createGraphics(CANVAS_W, CANVAS_H); manualReset();
+}
+function saveToLocal() { localStorage.setItem('roots_autosave_v16_clean', JSON.stringify(getSettingsObject())); let btn = document.querySelector('.btn-save'); let old = btn.innerText; btn.innerText = "ULOŽENO!"; setTimeout(() => btn.innerText = old, 1000); }
+function loadFromLocal() { try { applySettingsObject(JSON.parse(localStorage.getItem('roots_autosave_v16_clean'))); } catch(e) { console.error(e); } }
+
+// ==========================================
+// ZONES & UI
+// ==========================================
+function addZone() { zoneCounter++; zones.push({ id: zoneCounter, type: 'repel', shape: 'circle', mode: 'force', x: CANVAS_W / 2 + random(-100, 100), y: CANVAS_H / 2 + random(-100, 100), radius: 100, strength: 50 }); renderZonesUI(); }
+function duplicateZone(id) { let o = zones.find(z => z.id === id); if (!o) return; zoneCounter++; zones.push({ id: zoneCounter, type: o.type, shape: o.shape, mode: o.mode, x: o.x + 20, y: o.y + 20, radius: o.radius, strength: o.strength }); renderZonesUI(); }
+function removeZone(id) { zones = zones.filter(z => z.id !== id); renderZonesUI(); }
+function updateZone(id, field, value) { let z = zones.find(z => z.id === id); if(z) { if(field === 'type' || field === 'shape' || field === 'mode') z[field] = value; else z[field] = parseFloat(value); } }
+function renderZonesUI() {
+    let c = document.getElementById('zonesList'); c.innerHTML = "";
+    zones.forEach(z => {
+        let el = document.createElement('div'); el.className = 'zone-item';
+        el.innerHTML = `<div class="zone-header"><span class="zone-title">Bod #${z.id}</span><div style="display:flex; gap:0;"><button class="btn-dup-zone" onclick="duplicateZone(${z.id})">❐</button><button class="btn-del-zone" onclick="removeZone(${z.id})">X</button></div></div><div class="zone-controls"><select onchange="updateZone(${z.id}, 'type', this.value)"><option value="repel" ${z.type==='repel'?'selected':''}>🔴 ODPUZOVAT</option><option value="attract" ${z.type==='attract'?'selected':''}>🟢 PŘITAHOVAT</option></select><select onchange="updateZone(${z.id}, 'shape', this.value)"><option value="circle" ${z.shape==='circle'?'selected':''}>⚫ Tvar: Kruh</option><option value="square" ${z.shape==='square'?'selected':''}>⬛ Tvar: Čtverec</option></select><select onchange="updateZone(${z.id}, 'mode', this.value)" style="border:1px dashed #ffff00"><option value="force" ${z.mode==='force'?'selected':''}>💪 Efekt: Síla</option><option value="direction" ${z.mode==='direction'?'selected':''}>🧭 Efekt: Směr (Exp)</option></select><div class="zone-row-input"><label>Velikost:</label><input type="range" class="zone-input" id="zone-radius-${z.id}" min="20" max="1000" value="${z.radius}" oninput="updateZone(${z.id}, 'radius', this.value)"></div><div class="zone-row-input"><label>Intenzita:</label><input type="range" class="zone-input" min="0" max="100" value="${z.strength}" oninput="updateZone(${z.id}, 'strength', this.value)"></div></div>`;
+        c.appendChild(el);
+    });
+}
+function drawZones() {
+    noFill(); let p = getPointerPos(); let mx = p.x, my = p.y, hover = false; rectMode(CENTER);
+    zones.forEach(z => {
+        let hs = 25 / view.scale; let de = (z.shape === 'square') ? max(abs(mx - z.x), abs(my - z.y)) : dist(mx, my, z.x, z.y);
+        let hoverE = abs(de - z.radius) < (15 / view.scale); let hoverC = dist(mx, my, z.x, z.y) < hs; if (hoverE || hoverC) hover = true;
+        strokeWeight(hoverE ? 4/view.scale : 2/view.scale); stroke(z.type === 'repel' ? [255,0,0,150] : [0,255,0,150]); noFill();
+        if(z.shape === 'square') rect(z.x, z.y, z.radius * 2, z.radius * 2); else circle(z.x, z.y, z.radius * 2);
+        fill(z.type === 'repel' ? [255,0,0] : [0,255,0]); if (draggingZone === z) stroke(255, 255, 0); else noStroke(); circle(z.x, z.y, 15 / view.scale);
+        noStroke(); fill(255); textAlign(CENTER, CENTER); textSize(12/view.scale); text("#" + z.id, z.x, z.y - (20/view.scale));
+    });
+    rectMode(CORNER);
+    let container = document.getElementById('canvas-container');
+    if (isPanning || draggingZone || textDragState.active) container.style.cursor = 'grabbing';
+    else if (resizingZone) container.style.cursor = 'ew-resize';
+    else if (hover) container.style.cursor = 'grab';
+    else container.style.cursor = 'default';
+}
+
+// ==========================================
+// KERNING & LOGIC
+// ==========================================
+function resetKerningSystem() { createKerningUI(); initSystem(); }
+function createKerningUI() {
+    let c = document.getElementById('kerningList'); c.innerHTML = ""; let txt = document.getElementById('inputText').value;
+    if(kerningMap.length !== txt.length) { let n = new Array(txt.length).fill(0); for(let i=0; i<Math.min(kerningMap.length, txt.length); i++) n[i] = kerningMap[i]; kerningMap = n; }
+    for(let i = 0; i < txt.length - 1; i++) { if (txt[i] === '\n' || txt[i+1] === '\n') continue;
+        let r = document.createElement('div'); r.className = 'kerning-row';
+        r.innerHTML = `<div class="kerning-label">${txt[i]} ➝ ${txt[i+1]}</div><div class="kerning-controls"><button class="k-btn" onclick="changeKerning(${i}, -1)">▼</button><div class="kerning-value" id="k-val-${i}">${kerningMap[i]}</div><button class="k-btn" onclick="changeKerning(${i}, 1)">▲</button></div>`;
+        c.append(r);
+    }
+}
+function changeKerning(idx, dir) { kerningMap[idx] += dir * KERNING_STEP; document.getElementById(`k-val-${idx}`).innerText = kerningMap[idx]; manualReset(); }
+
+function togglePlay() { isRunning = !isRunning; let b = document.getElementById('btnStart'); b.innerText = isRunning ? "STOP" : "2. START"; b.style.background = isRunning ? "#ffaa00" : "#00ff00"; }
+function toggleGrid() { gridMode = !gridMode; let b = document.getElementById('btnGrid'); b.innerText = gridMode ? "GRID MODE: ON" : "GRID MODE: OFF"; b.style.background = gridMode ? "#00ffff" : "#333"; b.style.color = gridMode ? "#000" : "#fff"; manualReset(); }
+function manualReset() { initSystem(); isRunning = false; document.getElementById('btnStart').innerText = "2. START"; document.getElementById('btnStart').style.background = "#00ff00"; }
+function toggleDebug() { showDebug = !showDebug; if(showDebug) background(0); else manualReset(); let b = document.getElementById('btnDebug'); if(showDebug) { b.style.background = "#ff00ff"; b.innerText = "DEBUG: ON"; drawStaticText(); drawDebug(); } else { b.style.background = "#aa00ff"; b.innerText = "DEBUG SMĚRU"; } }
+
+// ==========================================
+// MAIN DRAW LOOP
+// ==========================================
+function draw() {
+    updateSettingsCache();
+    
+    if (isRunning) {
+        for (let i = activeAgents.length - 1; i >= 0; i--) {
+            let a = activeAgents[i];
+            if (a.finished) { finishedAgents.push(a); activeAgents.splice(i, 1); continue; }
+            let branch = a.update();
+            if (branch) activeAgents.push(branch);
+            a.renderTip(); 
+            if (a.finished) { finishedAgents.push(a); activeAgents.splice(i, 1); }
+        }
+    }
+
+    // 1. POZADÍ
+    if (cfg.transparentBg) clear(); else background(cfg.bgColorHex);
+    
+    noTint(); 
+    
+    if (showDebug) return;
+    if(!isRecordingVideo && !isRenderingFrames) { drawZones(); drawManualSpawnsPreview(); }
+    
+    // 2. KOŘENY
+    noTint(); 
+    image(pgRoots, 0, 0);
+
+    if(textDragState.active) {
+        fill(cfg.textColor); noStroke(); textSize(fontSize); textFont(font); textAlign(LEFT);
+        let lines = document.getElementById('inputText').value.split('\n'); let lh = fontSize * 1.1; let cy = (CANVAS_H / 2) - ((lines.length * lh) / 2) + (fontSize * 0.35) + textOffset.y; let gIdx = 0;
+        for (let line of lines) {
+            let lw = 0; for(let i=0; i<line.length; i++) lw += font.textBounds(line[i], 0, 0, fontSize).w + (i < line.length - 1 ? globalCharSpacing + (kerningMap[gIdx + i] || 0) : 0);
+            let cx = (CANVAS_W - lw) / 2 + textOffset.x; text(line, cx, cy); cy += lh; gIdx += line.length + 1;
+        }
+    }
+
+    if(isRenderingFrames && isRunning) {
+        let frameName = "frame_" + ("0000" + frameExportCount).slice(-4) + ".png";
+        let data = document.querySelector('canvas').toDataURL('image/png').split(',')[1];
+        zip.file(frameName, data, {base64: true}); frameExportCount++; document.getElementById('btnRender').innerText = `⏳ RENDER ${frameExportCount}`;
+    }
+    checkBatchStatus();
+}
+
+// ==========================================
+// AGENT CLASS
+// ==========================================
+class Agent {
+    constructor(x, y, angle, tunnelWidth, startWeight, isMain) {
+        this.path = []; this.pos = createVector(x, y); this.angle = angle; this.startAngle = angle;
+        this.tunnelWidth = tunnelWidth; this.startWeight = startWeight; this.isMain = isMain; 
+        let sp = parseFloat(document.getElementById('speedSlider').value); let sv = parseInt(document.getElementById('speedVarSlider').value) / 100; 
+        this.speed = Math.max(0.5, sp * random(1.0 - (sv * 0.5), 1.0 + sv));
+        this.noiseOffset = random(1000); this.spiralFreq = random(0.02, 0.06); this.spiralPhase = random(TWO_PI); this.spiralDirection = random() > 0.5 ? 1 : -1; 
+        this.finished = false; this.lifeMult = random(0.8, 1.2); this.maxLen = parseInt(document.getElementById('lifeSlider').value) * this.lifeMult;
+        this.stress = 0; this.age = 0; 
+        let fake = p5.Vector.add(this.pos, p5.Vector.fromAngle(this.angle).setMag(-5));
+        this.path.push({ vec: fake, normal: p5.Vector.fromAngle(this.angle + HALF_PI), thick: this.startWeight, dist: -5, stressVal: 0 });
+        this.path.push({ vec: this.pos.copy(), normal: p5.Vector.fromAngle(this.angle + HALF_PI), thick: this.startWeight, dist: 0, stressVal: 0 });
+        markGrid(this.pos.x, this.pos.y, this.tunnelWidth / 2);
+    }
+    update() {
+        if (this.finished) return null;
+        this.age++; let curDist = this.path.length * this.speed; 
+        if (random() < cfg.textChance && this.path.length > 10) this.spawnInfoText();
+        let heading = p5.Vector.fromAngle(this.startAngle);
+        if (curDist >= cfg.straight) {
+            let baseAngle = this.angle; 
+            if (cfg.curl > 0 && !gridMode) { let nVal = noise(this.pos.x * 0.005, this.pos.y * 0.005, this.noiseOffset); let turn = map(nVal, 0, 1, -1, 1); let turnStrength = map(cfg.curl, 0, 1000, 0, 0.2); baseAngle += turn * turnStrength; }
+            this.angle = baseAngle; heading = p5.Vector.fromAngle(this.angle);
+            if(cfg.spiral > 0) { let mod = noise(curDist * 0.01, this.noiseOffset); heading.rotate(sin(curDist * (this.spiralFreq * map(mod, 0, 1, 0.7, 1.3)) + this.spiralPhase) * cfg.spiral * 8.0 * this.spiralDirection); }
+            if (cfg.grav > 0) heading.lerp(createVector(textCenterX - this.pos.x, textCenterY - this.pos.y).normalize(), cfg.grav);
+        }
+        if (cfg.mouseForce > 0) { let p = getPointerPos(); let mp = createVector(p.x, p.y); let d = this.pos.dist(mp); if (d < 350) heading.add(p5.Vector.sub(this.pos, mp).normalize().mult(map(d, 0, 350, cfg.mouseForce * 0.2, 0))); }
+        for(let z of zones) {
+            let effectRadius = z.radius, d = 0, inRange = false;
+            if(z.shape === 'square') { let dx = Math.abs(this.pos.x - z.x), dy = Math.abs(this.pos.y - z.y); d = Math.max(dx, dy); } else { d = dist(this.pos.x, this.pos.y, z.x, z.y); }
+            inRange = (d < effectRadius);
+            if (inRange) {
+                let f = map(z.strength, 0, 100, 0, 1.0) * map(d, 0, effectRadius, 1, 0); 
+                if (z.mode === 'direction') { let desired = p5.Vector.sub(createVector(z.x, z.y), this.pos); if (z.type === 'repel') desired.mult(-1); desired.normalize(); heading.lerp(desired, f * 0.2); } 
+                else { let force = p5.Vector.sub(createVector(z.x, z.y), this.pos); force.normalize(); if (z.type === 'repel') { force.mult(-1); if (d < effectRadius * 0.2) this.stress += 0.1; } heading.add(force.mult(f * 2.0)); }
+            }
+        }
+        if (cfg.stressSens > 0 && curDist > cfg.straight) { 
+            let sd = this.tunnelWidth * 2.2; let lHit = checkCollision(this.pos.x + cos(this.angle-0.7)*sd, this.pos.y + sin(this.angle-0.7)*sd); let rHit = checkCollision(this.pos.x + cos(this.angle+0.7)*sd, this.pos.y + sin(this.angle+0.7)*sd);
+            if (lHit) { heading.add(p5.Vector.fromAngle(this.angle + HALF_PI).setMag(cfg.stressSens * 0.8)); this.stress += 0.02 * cfg.stressSens; }
+            if (rHit) { heading.add(p5.Vector.fromAngle(this.angle - HALF_PI).setMag(cfg.stressSens * 0.8)); this.stress += 0.02 * cfg.stressSens; }
+            if (lHit && rHit) this.stress += 0.05 * cfg.stressSens;
+            this.stress = constrain(this.stress, 0, 1.0);
+        } else this.stress *= 0.95;
+        let idealAngle = heading.heading(); if (gridMode) idealAngle = Math.round(idealAngle / cfg.gridSnap) * cfg.gridSnap;
+        let found = false, bestAngle = this.angle, scanRange = PI * 0.6 * ((this.stress > 0.5) ? 1.5 : 1.0), step = gridMode ? cfg.gridSnap : 0.25;
+        let whiskers = ((this.path.length > 0) ? this.path[this.path.length-1].thick : this.startWeight) * 0.6; 
+        let checkAngles = [0]; for(let i = 1; i * step <= scanRange; i++) { checkAngles.push(i*step); checkAngles.push(-i*step); }
+        for (let off of checkAngles) {
+            let ta = idealAngle + off, tx = this.pos.x + cos(ta) * (this.tunnelWidth + 6), ty = this.pos.y + sin(ta) * (this.tunnelWidth + 6);
+            let lx = tx + cos(ta - HALF_PI) * whiskers, ly = ty + sin(ta - HALF_PI) * whiskers, rx = tx + cos(ta + HALF_PI) * whiskers, ry = ty + sin(ta + HALF_PI) * whiskers;
+            if (curDist < 15 || !(checkCollision(tx, ty) || checkCollision(lx, ly) || checkCollision(rx, ry))) { bestAngle = ta; found = true; break; }
+        }
+        if (found) {
+            this.angle = bestAngle; this.pos.add(p5.Vector.fromAngle(this.angle).setMag(this.speed));
+            let effMaxLen = this.maxLen * (1.0 - (this.stress * 0.5)), fadeStart = effMaxLen * (cfg.fade / 100), progress = curDist / effMaxLen, remaining = Math.max(0, 1.0 - progress);
+            let taperPower = map(cfg.fade, 0, 100, 1.0, 20.0), weightFactor = Math.pow(remaining, taperPower);
+            let w = this.startWeight * weightFactor; if(curDist <= fadeStart && cfg.fade > 0) w = this.startWeight; if(this.stress > 0.3) w *= 0.9;
+            this.path.push({ vec: this.pos.copy(), normal: p5.Vector.fromAngle(this.angle + HALF_PI), thick: Math.max(w, 0.1), dist: curDist, stressVal: this.stress });
+            markGrid(this.pos.x, this.pos.y, this.tunnelWidth);
+            if (curDist > cfg.straight && w > 3 && random() < cfg.branch && this.stress < 0.3) {
+                let ba = this.angle + (random() > 0.5 ? random(0.5, 1.0) : random(-1.0, -0.5)); if(gridMode) ba = Math.round(ba/cfg.gridSnap) * cfg.gridSnap;
+                return new Agent(this.pos.x, this.pos.y, ba, this.tunnelWidth * 0.7, Math.max(w * 0.6, 1.5), false);
+            }
+        } else this.finished = true;
+        if (this.path.length * this.speed > this.maxLen || (this.stress >= 1.0)) this.finished = true;
+        return null;
+    }
+
+    spawnInfoText() {
+        let p = this.path[this.path.length - 1]; if(!p) return;
+        pgRoots.push(); pgRoots.translate(p.vec.x, p.vec.y); pgRoots.noStroke(); pgRoots.fill(cfg.textColor); 
+        let s = random(cfg.textSize * 0.5, cfg.textSize * 1.5);
+        pgRoots.textSize(s); pgRoots.textFont('monospace'); pgRoots.textAlign(LEFT, CENTER);
+        let str = cfg.textFmt.replace('{S}', this.stress.toFixed(2)).replace('{A}', degrees(this.angle).toFixed(0));
+        exportedTexts.push({ x: p.vec.x + 12, y: p.vec.y, text: str, color: cfg.textColor, size: s });
+        pgRoots.text(str, 12, 0); pgRoots.fill(255, 255, 0); pgRoots.circle(0,0, 3); pgRoots.pop();
+    }
+
+    renderTip() {
+        if (this.path.length < 1) return;
+        let p = this.path[this.path.length-1]; 
+        
+        let cStart = color(cfg.rootColorStartHex);
+        let cMid = color(cfg.rootColorMidHex);
+        let cEnd = color(cfg.rootColorEndHex);
+        
+        // --- V9 COLOR LOGIC FIX ---
+        // Force the gradient to move faster to ensure visibility in animation
+        let ageProgress = this.age / this.maxLen;
+        // Multiplier 1.5 ensures we hit the end color before the life ends
+        let t = constrain(ageProgress * cfg.colorSpeed * 1.5, 0, 1.0); 
+        
+        let baseColor;
+        
+        if (t < 0.5) {
+            // First Half: Start -> Mid
+            let amt = map(t, 0, 0.5, 0, 1);
+            baseColor = lerpColor(cStart, cMid, amt);
+        } else {
+            // Second Half: Mid -> End
+            let amt = map(t, 0.5, 1.0, 0, 1);
+            baseColor = lerpColor(cMid, cEnd, amt);
+        }
+
+        // Stress Color Mix
+        let vis = Math.min(this.stress * COLOR_SENSITIVITY, 1.0);
+        let disp = vis * cfg.masterColor;
+        let cStress = color(cfg.stressColorHex);
+        
+        let cFinal = lerpColor(baseColor, cStress, disp);
+        
+        pgRoots.noStroke(); 
+        cFinal.setAlpha(cfg.alpha); 
+        pgRoots.fill(cFinal); 
+        pgRoots.circle(p.vec.x, p.vec.y, p.thick);
+    }
+}
+
+// ==========================================
+// UTILS & EXPORT
+// ==========================================
+function hexToRgb(hex) { let i = parseInt(hex.slice(1), 16); return [(i >> 16) & 255, (i >> 8) & 255, i & 255]; }
+function lerpRGBArray(c1, c2, t) { t = Math.max(0, Math.min(1, t)); return [Math.round(c1[0]+(c2[0]-c1[0])*t), Math.round(c1[1]+(c2[1]-c1[1])*t), Math.round(c1[2]+(c2[2]-c1[2])*t)]; }
+function checkCollision(cx, cy) { let gx = Math.floor(cx / RES), gy = Math.floor(cy / RES); if (gx < 0 || gx >= cols || gy < 0 || gy >= rows) return false; return grid[gx + gy * cols] === 1; }
+function markGrid(cx, cy, radius) { let r = Math.ceil(radius / RES), gx = Math.floor(cx / RES), gy = Math.floor(cy / RES); for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (x*x + y*y <= r*r) { let idx = (gx + x) + (gy + y) * cols; if (idx >= 0 && idx < grid.length) grid[idx] = 1; } }
+function getBrightness(x, y) { if (x < 0 || x >= CANVAS_W || y < 0 || y >= CANVAS_H) return 0; return pgTextDir.pixels[(x + y * CANVAS_W) * 4]; }
+
+function downloadSVG() {
+    let btn = document.getElementById('btnExport'); let old = btn.innerText; btn.innerText = "GENERATING...";
+    setTimeout(() => {
+        let svg = generateSVGString();
+        let a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([svg], {type: "image/svg+xml"}));
+        a.download = "roots_export.svg"; document.body.appendChild(a); a.click(); document.body.removeChild(a); btn.innerText = old;
+    }, 50);
+}
+
+function generateSVGString() {
+    let stressRGB = hexToRgb(cfg.stressColorHex);
+    let startRGB = hexToRgb(cfg.rootColorStartHex);
+    let midRGB = hexToRgb(cfg.rootColorMidHex);
+    let endRGB = hexToRgb(cfg.rootColorEndHex);
+    
+    let bgStyle = cfg.transparentBg ? '' : `style="background:${cfg.bgColorHex};"`;
+    let svg = [`<svg xmlns="http://www.w3.org/2000/svg" width="${CANVAS_W}" height="${CANVAS_H}" viewBox="0 0 ${CANVAS_W} ${CANVAS_H}" ${bgStyle}>`];
+    
+    let lines = document.getElementById('inputText').value.split('\n');
+    let lh = fontSize * 1.1, sy = (CANVAS_H / 2) - ((lines.length * lh) / 2) + (fontSize * 0.35) + textOffset.y;
+    svg.push(`<g id="text" fill="${cfg.textColor}">`);
+    let cy = sy, gIdx = 0;
+    for (let line of lines) {
+        let lw = 0;
+        for(let i=0; i<line.length; i++) lw += font.textBounds(line[i], 0, 0, fontSize).w + (i < line.length - 1 ? globalCharSpacing + (kerningMap[gIdx + i] || 0) : 0);
+        let cx = (CANVAS_W - lw) / 2 + textOffset.x;
+        for(let i = 0; i < line.length; i++) {
+            let p = font.textToPoints(line[i], cx, cy, fontSize, { sampleFactor: 0.5 });
+            if (p.length > 0) {
+                let d = `M ${p[0].x.toFixed(2)} ${p[0].y.toFixed(2)}`;
+                for (let k = 1; k < p.length; k++) d += ` L ${p[k].x.toFixed(2)} ${p[k].y.toFixed(2)}`;
+                svg.push(`<path d="${d} Z" />`);
+            }
+            cx += font.textBounds(line[i], 0, 0, fontSize).w + globalCharSpacing + (kerningMap[gIdx] || 0); gIdx++;
+        }
+        gIdx++; cy += lh;
+    }
+    svg.push(`</g><g id="roots" fill="none" stroke-linecap="round">`);
+    
+    let allAgents = activeAgents.concat(finishedAgents);
+    for(let a of allAgents) {
+        if(a.path.length < 2) continue;
+        let totalPathLen = a.path.length;
+        for(let i = 1; i < a.path.length; i++) {
+            let p1 = a.path[i-1], p2 = a.path[i];
+            
+            // SVG Color Logic (Matches Live Render Logic now)
+            let ageProgress = i / totalPathLen;
+            let t = Math.min(ageProgress * cfg.colorSpeed * 1.5, 1.0);
+            
+            let baseRGB;
+            if (t < 0.5) {
+                let localT = (t - 0) / 0.5; 
+                baseRGB = lerpRGBArray(startRGB, midRGB, localT);
+            } else {
+                let localT = (t - 0.5) / 0.5;
+                baseRGB = lerpRGBArray(midRGB, endRGB, localT);
+            }
+            let disp = Math.min((p2.stressVal || 0) * 4.0, 1.0) * cfg.masterColor;
+            let finalRGB = lerpRGBArray(baseRGB, stressRGB, disp);
+
+            svg.push(`<path d="M ${p1.vec.x.toFixed(2)} ${p1.vec.y.toFixed(2)} L ${p2.vec.x.toFixed(2)} ${p2.vec.y.toFixed(2)}" stroke="rgb(${finalRGB[0]},${finalRGB[1]},${finalRGB[2]})" stroke-width="${p2.thick.toFixed(2)}" stroke-opacity="${(cfg.alpha / 255).toFixed(2)}" />`);
+        }
+    }
+    svg.push(`</g>`);
+    svg.push(`<g id="info-texts" font-family="monospace">`);
+    for(let t of exportedTexts) { svg.push(`<text x="${t.x}" y="${t.y}" fill="${t.color}" font-size="${t.size}">${t.text}</text>`); }
+    svg.push(`</g>`);
+    svg.push(`</svg>`);
+    return svg.join('');
+}
+
+function drawStaticText() {
+    pgRoots.noStroke(); pgRoots.fill(cfg.textColor); pgRoots.textAlign(LEFT); pgRoots.textFont(font); pgRoots.textSize(fontSize);
+    let lines = document.getElementById('inputText').value.split('\n');
+    let lh = fontSize * 1.1, cy = (CANVAS_H / 2) - ((lines.length * lh) / 2) + (fontSize * 0.35) + textOffset.y; let gIdx = 0;
+    for (let line of lines) {
+        let lw = 0; for(let i=0; i<line.length; i++) lw += font.textBounds(line[i], 0, 0, fontSize).w + (i < line.length - 1 ? globalCharSpacing + (kerningMap[gIdx + i] || 0) : 0);
+        let cx = (CANVAS_W - lw) / 2 + textOffset.x; for(let i = 0; i < line.length; i++) { pgRoots.text(line[i], cx, cy); cx += font.textBounds(line[i], 0, 0, fontSize).w + globalCharSpacing + (kerningMap[gIdx] || 0); gIdx++; }
+        gIdx++; cy += lh;
+    }
+}
+
+function initSystem() {
+    activeAgents = []; finishedAgents = []; exportedTexts = []; 
+    cols = Math.ceil(CANVAS_W / RES); rows = Math.ceil(CANVAS_H / RES); grid = new Uint8Array(cols * rows);
+    pgRoots.clear(); 
+    updateSettingsCache();
+    let txt = document.getElementById('inputText').value;
+    globalCharSpacing = parseInt(document.getElementById('spacingSlider').value);
+    fontSize = parseInt(document.getElementById('fontSizeSlider').value);
+    pgTextDir = createGraphics(CANVAS_W, CANVAS_H); pgTextDir.pixelDensity(1); pgTextDir.background(0); pgTextDir.fill(255); pgTextDir.noStroke(); pgTextDir.textAlign(LEFT); pgTextDir.textFont(font); pgTextDir.textSize(fontSize);
+    analyzedPoints = [];
+    let lines = txt.split('\n'), lh = fontSize * 1.1, cy = (CANVAS_H / 2) - ((lines.length * lh) / 2) + (fontSize * 0.35) + textOffset.y, gIdx = 0;
+    textCenterX = CANVAS_W / 2 + textOffset.x; textCenterY = CANVAS_H / 2 + textOffset.y;
+    for (let line of lines) {
+        let lw = 0; for(let i=0; i<line.length; i++) lw += font.textBounds(line[i], 0, 0, fontSize).w + (i < line.length - 1 ? globalCharSpacing + (kerningMap[gIdx + i] || 0) : 0);
+        let cx = (CANVAS_W - lw) / 2 + textOffset.x; for (let i = 0; i < line.length; i++) { pgTextDir.text(line[i], cx, cy); analyzedPoints = analyzedPoints.concat(font.textToPoints(line[i], cx, cy, fontSize, { sampleFactor: 0.8, simplifyThreshold: 0 })); cx += font.textBounds(line[i], 0, 0, fontSize).w + globalCharSpacing + (kerningMap[gIdx] || 0); gIdx++; }
+        gIdx++; cy += lh;
+    }
+    pgTextDir.loadPixels();
+    let pad = Math.max(5, parseInt(document.getElementById('zoneSlider').value) / 1.5);
+    for (let y = 0; y < CANVAS_H; y += RES) for (let x = 0; x < CANVAS_W; x += RES) if (pgTextDir.pixels[(x + y * CANVAS_W) * 4] > 128) markGrid(x, y, pad);
+    analyzeGeometry(); spawnExactRoots(); drawStaticText();
+}
+
+function analyzeGeometry() {
+    detectedSegments = []; let corners = [], th = parseFloat(document.getElementById('cornerSlider').value), off = parseFloat(document.getElementById('dirSlider').value);
+    for (let i = 0; i < analyzedPoints.length; i++) {
+        let pp = analyzedPoints[(i - 4 + analyzedPoints.length) % analyzedPoints.length], pc = analyzedPoints[i], pn = analyzedPoints[(i + 4) % analyzedPoints.length];
+        if (Math.abs(createVector(pc.x - pp.x, pc.y - pp.y).angleBetween(createVector(pn.x - pc.x, pn.y - pc.y))) > th) { if (corners.length === 0 || i - corners[corners.length-1] > 4) corners.push(i); }
+    }
+    for (let j = 0; j < corners.length; j++) {
+        let p1 = analyzedPoints[corners[j]], p2 = analyzedPoints[corners[(j + 1) % corners.length]];
+        let d = dist(p1.x, p1.y, p2.x, p2.y);
+        if (d > 2 && d < 35) { 
+            let mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2, v = createVector(p2.x - p1.x, p2.y - p1.y);
+            let n1 = v.copy().rotate(-HALF_PI).normalize(), n2 = v.copy().rotate(HALF_PI).normalize(), b1 = 0, b2 = 0;
+            [2, 6, 12].forEach(k => { if(getBrightness(Math.round(mx+n1.x*k), Math.round(my+n1.y*k))>100) b1++; if(getBrightness(Math.round(mx+n2.x*k), Math.round(my+n2.y*k))>100) b2++; });
+            let c = (b1 < b2) ? n1 : n2; if (getBrightness(Math.round(mx + c.x * 6), Math.round(my + c.y * 6)) < 100) detectedSegments.push({ x: mx, y: my, angle: c.heading() + off, width: d });
+        }
+    }
+}
+
+function spawnExactRoots() {
+    activeAgents = []; finishedAgents = [];
+    let tw = parseInt(document.getElementById('zoneSlider').value), fw = parseInt(document.getElementById('widthSlider').value), snap = parseFloat(document.getElementById('gridAngleSlider').value) * DEG_TO_RAD, onlyManual = document.getElementById('onlyManualInput').checked;
+    if (!onlyManual) { for (let seg of detectedSegments) { let a = seg.angle; if(gridMode) a = Math.round(a / snap) * snap; activeAgents.push(new Agent(seg.x - cos(a) * 1.5, seg.y - sin(a) * 1.5, a, tw, fw, true)); } }
+    for (let s of customSpawns) { let a = s.angle; if(gridMode) a = Math.round(a / snap) * snap; activeAgents.push(new Agent(s.x, s.y, a, tw, s.width, true)); }
+}
+
+function windowResized() { resetView(); }
+
+// ==========================================
+// BATCH
+// ==========================================
+function startBatchProcess() {
+    if (isBatchProcessing) { isBatchProcessing = false; document.getElementById('btnBatch').innerText = "🚀 AUTO BATCH 20x"; return; }
+    if (!confirm("Start 20x? Allow downloads.")) return;
+    isBatchProcessing = true; batchCount = 0; document.getElementById('btnBatch').innerText = "⏳ BATCH (0/20)..."; runNextBatchItem();
+}
+function runNextBatchItem() {
+    if (!isBatchProcessing) return;
+    if (batchCount >= batchLimit) { isBatchProcessing = false; document.getElementById('btnBatch').innerText = "✅ HOTOVO (20/20)"; alert("Hotovo."); setTimeout(() => { document.getElementById('btnBatch').innerText = "🚀 AUTO BATCH 20x"; }, 3000); return; }
+    document.getElementById('btnBatch').innerText = `⏳ BATCH (${batchCount + 1}/${batchLimit})...`;
+    manualReset(); batchTimer = 0; setTimeout(() => { if(!isRunning) togglePlay(); }, 500);
+}
+function checkBatchStatus() {
+    if (!isBatchProcessing || !isRunning) return;
+    batchTimer++;
+    if (batchTimer > batchMaxTime) { togglePlay(); exportBatchFiles(batchCount + 1); batchCount++; setTimeout(() => { runNextBatchItem(); }, 2000); }
+}
+function exportBatchFiles(index) {
+    let filenameBase = `batch_sim_${index.toString().padStart(2, '0')}_${Date.now()}`;
+    let tempCanvas = createGraphics(CANVAS_W, CANVAS_H);
+    
+    // 1. Pozadí
+    if (!cfg.transparentBg) {
+        tempCanvas.noTint();
+        tempCanvas.background(cfg.bgColorHex);
+    }
+    
+    // 2. Roots (nahoru)
+    tempCanvas.noTint();
+    tempCanvas.image(pgRoots, 0, 0);
+    
+    tempCanvas.elt.toBlob(function(blob) { saveAs(blob, `${filenameBase}.png`); tempCanvas.remove(); }, 'image/png', 1.0);
+    let svgContent = generateSVGString(); let blob = new Blob([svgContent], {type: "image/svg+xml"}); saveAs(blob, `${filenameBase}.svg`);
+}
+</script>
+</body>
+</html>
